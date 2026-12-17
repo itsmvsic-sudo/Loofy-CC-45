@@ -109,12 +109,17 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
   const [isBaseMenuOpen, setIsBaseMenuOpen] = useState(false);
 
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
-  const [brandFilter, setBrandFilter] = useState('ALL');
-  const [binFilter, setBinFilter] = useState('ALL');
-  const [typeFilter, setTypeFilter] = useState('ALL');
-  const [stateFilter, setStateFilter] = useState('ALL');
   const [regionFilter, setRegionFilter] = useState('ALL');
+  const [stateFilter, setStateFilter] = useState('ALL');
+  const [zipFilter, setZipFilter] = useState('');
+  const [binFilter, setBinFilter] = useState('');
+  const [brandFilter, setBrandFilter] = useState('ALL');
+  const [issuerFilter, setIssuerFilter] = useState('ALL');
+  const [refundableFilter, setRefundableFilter] = useState('ALL');
+  const [typeFilter, setTypeFilter] = useState('ALL');
   const [denominationFilter, setDenominationFilter] = useState('ALL');
+  const [deliveryFilter, setDeliveryFilter] = useState('ALL');
+  const [currencyFilter, setCurrencyFilter] = useState('ALL');
 
   const [isColumnsMenuOpen, setIsColumnsMenuOpen] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Record<ColumnKey, boolean>>({
@@ -186,6 +191,7 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
       if (event.key === 'Escape') {
         setIsBaseMenuOpen(false);
         setIsColumnsMenuOpen(false);
+        setIsFiltersOpen(false);
         setInfoCard(null);
         if (!isPurchasing) setCheckoutCards(null);
       }
@@ -207,27 +213,51 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
     return Array.from(new Set(cards.map((c) => c.region))).sort();
   }, [cards]);
 
-  const bins = useMemo(() => {
-    return Array.from(new Set(cards.map((c) => c.bin).filter(Boolean))).sort();
+  const issuers = useMemo(() => {
+    return Array.from(new Set(cards.map((c) => c.issuer).filter(Boolean))).sort();
   }, [cards]);
 
   const states = useMemo(() => {
     return Array.from(new Set(cards.map((c) => c.state).filter(Boolean))).sort();
   }, [cards]);
 
+  const deliveries = useMemo(() => {
+    return Array.from(new Set(cards.map((c) => c.delivery).filter(Boolean))).sort();
+  }, [cards]);
+
+  const currencies = useMemo(() => {
+    return Array.from(new Set(cards.map((c) => c.currency).filter(Boolean))).sort();
+  }, [cards]);
+
   const filteredCards = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const compactQ = q.replace(/\s+/g, '');
+    const zipQ = zipFilter.trim().toLowerCase().replace(/\s+/g, '');
+    const binTokens = binFilter
+      .split(',')
+      .map((part) => part.trim().replace(/\s+/g, '').toLowerCase())
+      .filter(Boolean);
+
     return cards.filter((card) => {
       if (selectedBase !== 'ALL' && card.base !== selectedBase) return false;
-      if (brandFilter !== 'ALL' && card.brand !== brandFilter) return false;
-      if (binFilter !== 'ALL' && card.bin !== binFilter) return false;
-      if (typeFilter !== 'ALL' && card.cardType !== typeFilter) return false;
-      if (stateFilter !== 'ALL' && card.state !== stateFilter) return false;
       if (regionFilter !== 'ALL' && card.region !== regionFilter) return false;
+      if (stateFilter !== 'ALL' && card.state !== stateFilter) return false;
+      if (zipQ && !card.zip.toLowerCase().replace(/\s+/g, '').includes(zipQ)) return false;
+      if (binTokens.length > 0) {
+        const cardBin = card.bin.toLowerCase();
+        const matchesAnyBin = binTokens.some((token) => cardBin.startsWith(token) || cardBin.includes(token));
+        if (!matchesAnyBin) return false;
+      }
+      if (brandFilter !== 'ALL' && card.brand !== brandFilter) return false;
+      if (issuerFilter !== 'ALL' && card.issuer !== issuerFilter) return false;
+      if (refundableFilter === 'YES' && !card.refundable) return false;
+      if (refundableFilter === 'NO' && card.refundable) return false;
+      if (typeFilter !== 'ALL' && card.cardType !== typeFilter) return false;
       if (denominationFilter !== 'ALL' && card.denominationUsd !== Number(denominationFilter)) {
         return false;
       }
+      if (deliveryFilter !== 'ALL' && card.delivery !== deliveryFilter) return false;
+      if (currencyFilter !== 'ALL' && card.currency !== currencyFilter) return false;
       if (!q) return true;
       return (
         card.cardNumber.toLowerCase().includes(q) ||
@@ -247,15 +277,49 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
         String(card.denominationUsd).includes(q)
       );
     });
-  }, [cards, searchQuery, selectedBase, brandFilter, binFilter, typeFilter, stateFilter, regionFilter, denominationFilter]);
+  }, [
+    cards,
+    searchQuery,
+    selectedBase,
+    regionFilter,
+    stateFilter,
+    zipFilter,
+    binFilter,
+    brandFilter,
+    issuerFilter,
+    refundableFilter,
+    typeFilter,
+    denominationFilter,
+    deliveryFilter,
+    currencyFilter,
+  ]);
 
   const activeFilterCount =
-    (brandFilter !== 'ALL' ? 1 : 0) +
-    (binFilter !== 'ALL' ? 1 : 0) +
-    (typeFilter !== 'ALL' ? 1 : 0) +
-    (stateFilter !== 'ALL' ? 1 : 0) +
     (regionFilter !== 'ALL' ? 1 : 0) +
-    (denominationFilter !== 'ALL' ? 1 : 0);
+    (stateFilter !== 'ALL' ? 1 : 0) +
+    (zipFilter.trim() !== '' ? 1 : 0) +
+    (binFilter.trim() !== '' ? 1 : 0) +
+    (brandFilter !== 'ALL' ? 1 : 0) +
+    (issuerFilter !== 'ALL' ? 1 : 0) +
+    (refundableFilter !== 'ALL' ? 1 : 0) +
+    (typeFilter !== 'ALL' ? 1 : 0) +
+    (denominationFilter !== 'ALL' ? 1 : 0) +
+    (deliveryFilter !== 'ALL' ? 1 : 0) +
+    (currencyFilter !== 'ALL' ? 1 : 0);
+
+  const resetAllFilters = () => {
+    setRegionFilter('ALL');
+    setStateFilter('ALL');
+    setZipFilter('');
+    setBinFilter('');
+    setBrandFilter('ALL');
+    setIssuerFilter('ALL');
+    setRefundableFilter('ALL');
+    setTypeFilter('ALL');
+    setDenominationFilter('ALL');
+    setDeliveryFilter('ALL');
+    setCurrencyFilter('ALL');
+  };
 
   const visibleColumnCount = Object.values(visibleColumns).filter(Boolean).length + 2;
 
@@ -540,36 +604,158 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
           font-weight: 700;
         }
 
-        .gc-filters-panel {
+        .gc-drawer-backdrop {
+          position: fixed;
+          inset: 0;
+          z-index: 60;
+          display: flex;
+          justify-content: flex-end;
+          background: rgba(5, 7, 8, .62);
+          backdrop-filter: blur(2px);
+        }
+        .gc-drawer {
+          width: min(410px, 100vw);
+          height: 100%;
+          display: flex;
+          flex-direction: column;
+          border-left: 1px solid var(--gc-line);
+          background: #0c0d0e;
+          color: var(--gc-ink);
+          box-shadow: -18px 0 48px rgba(0, 0, 0, .55);
+          animation: gc-drawer-in .18s cubic-bezier(.16, 1, .3, 1);
+        }
+        @keyframes gc-drawer-in {
+          from { transform: translateX(28px); opacity: .7; }
+          to { transform: translateX(0); opacity: 1; }
+        }
+        .gc-drawer-head {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 16px 20px;
+          border-bottom: 1px solid var(--gc-line);
+          flex-shrink: 0;
+        }
+        .gc-drawer-title {
+          margin: 0;
+          font-family: 'Manrope', sans-serif;
+          font-size: 18px;
+          font-weight: 750;
+          letter-spacing: -.03em;
+          color: var(--gc-ink);
+        }
+        .gc-drawer-head-right {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+        .gc-drawer-reset {
+          border: 0;
+          background: transparent;
+          padding: 4px 8px;
+          color: var(--gc-muted);
+          font: inherit;
+          font-size: 12px;
+          font-weight: 600;
+          cursor: pointer;
+          border-radius: 6px;
+        }
+        .gc-drawer-reset:hover {
+          color: var(--gc-ink);
+          background: var(--gc-panel-hi);
+        }
+        .gc-drawer-close {
           display: grid;
-          grid-template-columns: repeat(3, minmax(0, 1fr));
-          gap: 10px;
-          margin-bottom: 14px;
-          border: 1px solid var(--gc-line);
-          border-radius: 10px;
-          background: var(--gc-panel);
-          padding: 14px;
+          width: 30px;
+          height: 30px;
+          place-items: center;
+          border: 0;
+          border-radius: 7px;
+          background: transparent;
+          color: var(--gc-muted);
+          cursor: pointer;
+        }
+        .gc-drawer-close:hover {
+          background: var(--gc-panel-hi);
+          color: var(--gc-ink);
+        }
+        .gc-drawer-body {
+          flex: 1 1 auto;
+          overflow-y: auto;
+          padding: 18px 20px 24px;
+        }
+        .gc-drawer-section {
+          display: flex;
+          flex-direction: column;
+          gap: 14px;
+        }
+        .gc-drawer-section + .gc-drawer-section {
+          margin-top: 22px;
+          padding-top: 20px;
+          border-top: 1px solid var(--gc-line);
+        }
+        .gc-drawer-section-title {
+          margin: 0 0 2px;
+          color: var(--gc-ink);
+          font-size: 13px;
+          font-weight: 700;
+          letter-spacing: -.01em;
+        }
+        .gc-drawer-grid-2 {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 14px 12px;
         }
         .gc-filter-field label {
           display: block;
           margin-bottom: 6px;
-          color: var(--gc-muted);
-          font-size: 11px;
+          color: var(--gc-ink);
+          font-size: 12px;
           font-weight: 650;
-          letter-spacing: .04em;
-          text-transform: uppercase;
         }
-        .gc-filter-select {
+        .gc-filter-select,
+        .gc-filter-input {
           width: 100%;
-          height: 34px;
+          height: 40px;
           border: 1px solid var(--gc-line);
-          border-radius: 7px;
-          background: var(--gc-panel-hi);
-          padding: 0 10px;
+          border-radius: 8px;
+          background: #141618;
+          padding: 0 12px;
           color: var(--gc-ink);
           font: inherit;
-          font-size: 12px;
+          font-size: 13px;
           outline: none;
+          transition: border-color .15s ease;
+        }
+        .gc-filter-select:focus,
+        .gc-filter-input:focus {
+          border-color: #4c555a;
+        }
+        .gc-filter-input::placeholder {
+          color: var(--gc-dim);
+        }
+        .gc-drawer-footer {
+          padding: 14px 20px;
+          border-top: 1px solid var(--gc-line);
+          background: #0c0d0e;
+          flex-shrink: 0;
+        }
+        .gc-drawer-apply {
+          width: 100%;
+          height: 42px;
+          border: 1px solid #e6e7e5;
+          border-radius: 8px;
+          background: #e9ebe8;
+          color: #141617;
+          font: inherit;
+          font-size: 13px;
+          font-weight: 700;
+          cursor: pointer;
+          transition: background-color .15s ease;
+        }
+        .gc-drawer-apply:hover {
+          background: #ffffff;
         }
 
         .gc-action-bar {
@@ -981,6 +1167,22 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
           background: #ffffff;
           box-shadow: 0 16px 36px rgba(15, 23, 20, .14);
         }
+        .account-light .gc-drawer,
+        .account-light .gc-drawer-footer {
+          background: #ffffff;
+        }
+        .account-light .gc-filter-select,
+        .account-light .gc-filter-input {
+          background: #f5f7f6;
+        }
+        .account-light .gc-drawer-apply {
+          border-color: #1f2522;
+          background: #1f2522;
+          color: #ffffff;
+        }
+        .account-light .gc-drawer-apply:hover {
+          background: #313935;
+        }
         .account-light .gc-sku { color: #0369a1; }
         .account-light .gc-brand-pill.is-visa {
           border-color: #bfdbfe;
@@ -1013,12 +1215,9 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
           color: #ffffff;
         }
 
-        @media (max-width: 900px) {
-          .gc-filters-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-        }
         @media (max-width: 560px) {
           .gc-title { font-size: 25px; }
-          .gc-filters-panel { grid-template-columns: 1fr; }
+          .gc-drawer-grid-2 { grid-template-columns: 1fr; }
           .gc-detail-grid { grid-template-columns: 1fr; }
         }
       `}</style>
@@ -1102,99 +1301,245 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
       </div>
 
       {isFiltersOpen && (
-        <div className="gc-filters-panel" data-testid="panel-card-filters">
-          <div className="gc-filter-field">
-            <label htmlFor="gc-bin-filter">BIN</label>
-            <select
-              id="gc-bin-filter"
-              className="gc-filter-select"
-              value={binFilter}
-              onChange={(e) => setBinFilter(e.target.value)}
-              data-testid="select-bin-filter"
-            >
-              <option value="ALL">All BINs</option>
-              {bins.map((b) => (
-                <option key={b} value={b}>
-                  {b}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="gc-filter-field">
-            <label htmlFor="gc-brand-filter">Brand</label>
-            <select
-              id="gc-brand-filter"
-              className="gc-filter-select"
-              value={brandFilter}
-              onChange={(e) => setBrandFilter(e.target.value)}
-            >
-              <option value="ALL">All Brands</option>
-              <option value="VISA">VISA</option>
-              <option value="MASTERCARD">MASTERCARD</option>
-            </select>
-          </div>
-          <div className="gc-filter-field">
-            <label htmlFor="gc-type-filter">Card Type</label>
-            <select
-              id="gc-type-filter"
-              className="gc-filter-select"
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-            >
-              <option value="ALL">All Types</option>
-              <option value="PREPAID EGIFT">PREPAID EGIFT</option>
-              <option value="PREPAID PHYSICAL">PREPAID PHYSICAL</option>
-            </select>
-          </div>
-          <div className="gc-filter-field">
-            <label htmlFor="gc-state-filter">State</label>
-            <select
-              id="gc-state-filter"
-              className="gc-filter-select"
-              value={stateFilter}
-              onChange={(e) => setStateFilter(e.target.value)}
-              data-testid="select-state-filter"
-            >
-              <option value="ALL">All States</option>
-              {states.map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="gc-filter-field">
-            <label htmlFor="gc-region-filter">Region</label>
-            <select
-              id="gc-region-filter"
-              className="gc-filter-select"
-              value={regionFilter}
-              onChange={(e) => setRegionFilter(e.target.value)}
-            >
-              <option value="ALL">All Regions</option>
-              {regions.map((r) => (
-                <option key={r} value={r}>
-                  {r}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="gc-filter-field">
-            <label htmlFor="gc-denom-filter">Denomination</label>
-            <select
-              id="gc-denom-filter"
-              className="gc-filter-select"
-              value={denominationFilter}
-              onChange={(e) => setDenominationFilter(e.target.value)}
-            >
-              <option value="ALL">All Denominations</option>
-              {denominations.map((d) => (
-                <option key={d} value={String(d)}>
-                  ${d.toFixed(0)}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div
+          className="gc-drawer-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="gc-filters-drawer-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setIsFiltersOpen(false);
+          }}
+        >
+          <aside className="gc-drawer" data-testid="panel-card-filters">
+            <div className="gc-drawer-head">
+              <h2 className="gc-drawer-title" id="gc-filters-drawer-title">
+                Filters
+              </h2>
+              <div className="gc-drawer-head-right">
+                {activeFilterCount > 0 && (
+                  <button
+                    type="button"
+                    className="gc-drawer-reset"
+                    onClick={resetAllFilters}
+                    data-testid="button-reset-filters"
+                  >
+                    Reset
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="gc-drawer-close"
+                  aria-label="Close filters"
+                  onClick={() => setIsFiltersOpen(false)}
+                  data-testid="button-close-filters"
+                >
+                  <X size={16} aria-hidden="true" />
+                </button>
+              </div>
+            </div>
+
+            <div className="gc-drawer-body">
+              <div className="gc-drawer-section">
+                <h3 className="gc-drawer-section-title">Location &amp; identifiers</h3>
+
+                <div className="gc-filter-field">
+                  <label htmlFor="gc-region-filter">Country</label>
+                  <select
+                    id="gc-region-filter"
+                    className="gc-filter-select"
+                    value={regionFilter}
+                    onChange={(e) => setRegionFilter(e.target.value)}
+                    data-testid="select-country-filter"
+                  >
+                    <option value="ALL">All countries</option>
+                    {regions.map((r) => (
+                      <option key={r} value={r}>
+                        {r}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="gc-filter-field">
+                  <label htmlFor="gc-state-filter">State</label>
+                  <select
+                    id="gc-state-filter"
+                    className="gc-filter-select"
+                    value={stateFilter}
+                    onChange={(e) => setStateFilter(e.target.value)}
+                    data-testid="select-state-filter"
+                  >
+                    <option value="ALL">All states</option>
+                    {states.map((s) => (
+                      <option key={s} value={s}>
+                        {s}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="gc-filter-field">
+                  <label htmlFor="gc-zip-filter">ZIP</label>
+                  <input
+                    id="gc-zip-filter"
+                    type="text"
+                    className="gc-filter-input"
+                    placeholder="ZIP code"
+                    value={zipFilter}
+                    onChange={(e) => setZipFilter(e.target.value)}
+                    data-testid="input-zip-filter"
+                  />
+                </div>
+
+                <div className="gc-filter-field">
+                  <label htmlFor="gc-bin-filter">BIN</label>
+                  <input
+                    id="gc-bin-filter"
+                    type="text"
+                    className="gc-filter-input"
+                    placeholder="BIN or comma-separated"
+                    value={binFilter}
+                    onChange={(e) => setBinFilter(e.target.value)}
+                    data-testid="input-bin-filter"
+                  />
+                </div>
+              </div>
+
+              <div className="gc-drawer-section">
+                <h3 className="gc-drawer-section-title">Card attributes</h3>
+
+                <div className="gc-filter-field">
+                  <label htmlFor="gc-brand-filter">Brand</label>
+                  <select
+                    id="gc-brand-filter"
+                    className="gc-filter-select"
+                    value={brandFilter}
+                    onChange={(e) => setBrandFilter(e.target.value)}
+                    data-testid="select-brand-filter"
+                  >
+                    <option value="ALL">All brands</option>
+                    <option value="VISA">VISA</option>
+                    <option value="MASTERCARD">MASTERCARD</option>
+                  </select>
+                </div>
+
+                <div className="gc-filter-field">
+                  <label htmlFor="gc-issuer-filter">Bank</label>
+                  <select
+                    id="gc-issuer-filter"
+                    className="gc-filter-select"
+                    value={issuerFilter}
+                    onChange={(e) => setIssuerFilter(e.target.value)}
+                    data-testid="select-bank-filter"
+                  >
+                    <option value="ALL">All banks</option>
+                    {issuers.map((bank) => (
+                      <option key={bank} value={bank}>
+                        {bank}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="gc-filter-field">
+                  <label htmlFor="gc-refundable-filter">Refundable</label>
+                  <select
+                    id="gc-refundable-filter"
+                    className="gc-filter-select"
+                    value={refundableFilter}
+                    onChange={(e) => setRefundableFilter(e.target.value)}
+                    data-testid="select-refundable-filter"
+                  >
+                    <option value="ALL">All</option>
+                    <option value="YES">Yes</option>
+                    <option value="NO">No</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="gc-drawer-section">
+                <h3 className="gc-drawer-section-title">Catalog details</h3>
+
+                <div className="gc-drawer-grid-2">
+                  <div className="gc-filter-field">
+                    <label htmlFor="gc-type-filter">Card type</label>
+                    <select
+                      id="gc-type-filter"
+                      className="gc-filter-select"
+                      value={typeFilter}
+                      onChange={(e) => setTypeFilter(e.target.value)}
+                    >
+                      <option value="ALL">All</option>
+                      <option value="PREPAID EGIFT">Prepaid eGift</option>
+                      <option value="PREPAID PHYSICAL">Prepaid Physical</option>
+                    </select>
+                  </div>
+
+                  <div className="gc-filter-field">
+                    <label htmlFor="gc-denom-filter">Denomination</label>
+                    <select
+                      id="gc-denom-filter"
+                      className="gc-filter-select"
+                      value={denominationFilter}
+                      onChange={(e) => setDenominationFilter(e.target.value)}
+                    >
+                      <option value="ALL">All</option>
+                      {denominations.map((d) => (
+                        <option key={d} value={String(d)}>
+                          ${d.toFixed(0)}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="gc-filter-field">
+                    <label htmlFor="gc-delivery-filter">Delivery</label>
+                    <select
+                      id="gc-delivery-filter"
+                      className="gc-filter-select"
+                      value={deliveryFilter}
+                      onChange={(e) => setDeliveryFilter(e.target.value)}
+                    >
+                      <option value="ALL">All</option>
+                      {deliveries.map((d) => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="gc-filter-field">
+                    <label htmlFor="gc-currency-filter">Currency</label>
+                    <select
+                      id="gc-currency-filter"
+                      className="gc-filter-select"
+                      value={currencyFilter}
+                      onChange={(e) => setCurrencyFilter(e.target.value)}
+                    >
+                      <option value="ALL">All</option>
+                      {currencies.map((cur) => (
+                        <option key={cur} value={cur}>
+                          {cur}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="gc-drawer-footer">
+              <button
+                type="button"
+                className="gc-drawer-apply"
+                onClick={() => setIsFiltersOpen(false)}
+                data-testid="button-apply-filters"
+              >
+                Show {filteredCards.length} {filteredCards.length === 1 ? 'result' : 'results'}
+              </button>
+            </div>
+          </aside>
         </div>
       )}
 

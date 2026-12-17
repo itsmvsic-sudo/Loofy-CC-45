@@ -285,7 +285,7 @@ export function ApplyRolesPage() {
           <textarea
             id="seller-message"
             className="rl-textarea"
-            placeholder="e.g. I want to stock digital gift cards"
+            placeholder="e.g. I want to stock USA Bases"
             value={sellerMessage}
             onChange={(e) => setSellerMessage(e.target.value)}
             disabled={sellerStatus === 'pending' || sellerStatus === 'approved' || submittingRole === 'seller'}

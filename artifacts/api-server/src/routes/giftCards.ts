@@ -22,6 +22,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     cardNumber: "4097 58** **** 4821",
     bin: "409758",
     issuer: "Sutton Bank",
+    city: "Austin",
+    state: "TX",
+    zip: "78701",
     name: "Vanilla Visa eGift Card $25",
     brand: "VISA",
     cardType: "PREPAID EGIFT",
@@ -31,7 +34,7 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     region: "US",
     currency: "USD",
     delivery: "Instant Digital",
-    category: "Instant eGift",
+    base: "Base 1",
     stock: 142,
     refundable: true,
     description:
@@ -42,6 +45,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     cardNumber: "4118 10** **** 7394",
     bin: "411810",
     issuer: "Pathward, N.A.",
+    city: "Miami",
+    state: "FL",
+    zip: "33131",
     name: "Vanilla Visa eGift Card $50",
     brand: "VISA",
     cardType: "PREPAID EGIFT",
@@ -51,7 +57,7 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     region: "US",
     currency: "USD",
     delivery: "Instant Digital",
-    category: "Instant eGift",
+    base: "Base 1",
     stock: 118,
     refundable: true,
     description:
@@ -62,6 +68,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     cardNumber: "4358 80** **** 6150",
     bin: "435880",
     issuer: "The Bancorp Bank, N.A.",
+    city: "Chicago",
+    state: "IL",
+    zip: "60601",
     name: "Vanilla Visa eGift Card $100",
     brand: "VISA",
     cardType: "PREPAID EGIFT",
@@ -71,7 +80,7 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     region: "US",
     currency: "USD",
     delivery: "Instant Digital",
-    category: "Instant eGift",
+    base: "Base 1",
     stock: 94,
     refundable: true,
     description:
@@ -82,6 +91,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     cardNumber: "4847 18** **** 9042",
     bin: "484718",
     issuer: "Sutton Bank",
+    city: "New York",
+    state: "NY",
+    zip: "10001",
     name: "Vanilla Visa eGift Card $200",
     brand: "VISA",
     cardType: "PREPAID EGIFT",
@@ -91,7 +103,7 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     region: "US",
     currency: "USD",
     delivery: "Instant Digital",
-    category: "Instant eGift",
+    base: "Base 1",
     stock: 63,
     refundable: true,
     description:
@@ -102,6 +114,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     cardNumber: "5113 40** **** 3194",
     bin: "511340",
     issuer: "Pathward, N.A.",
+    city: "Los Angeles",
+    state: "CA",
+    zip: "90012",
     name: "Vanilla Mastercard eGift Card $25",
     brand: "MASTERCARD",
     cardType: "PREPAID EGIFT",
@@ -111,7 +126,7 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     region: "US",
     currency: "USD",
     delivery: "Instant Digital",
-    category: "Instant eGift",
+    base: "Base 1",
     stock: 109,
     refundable: true,
     description:
@@ -122,6 +137,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     cardNumber: "5332 48** **** 8472",
     bin: "533248",
     issuer: "The Bancorp Bank, N.A.",
+    city: "Seattle",
+    state: "WA",
+    zip: "98101",
     name: "Vanilla Mastercard eGift Card $50",
     brand: "MASTERCARD",
     cardType: "PREPAID EGIFT",
@@ -131,7 +149,7 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     region: "US",
     currency: "USD",
     delivery: "Instant Digital",
-    category: "Instant eGift",
+    base: "Base 1",
     stock: 87,
     refundable: true,
     description:
@@ -142,6 +160,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     cardNumber: "5432 75** **** 2068",
     bin: "543275",
     issuer: "Sutton Bank",
+    city: "Denver",
+    state: "CO",
+    zip: "80202",
     name: "Vanilla Mastercard eGift Card $100",
     brand: "MASTERCARD",
     cardType: "PREPAID EGIFT",
@@ -151,7 +172,7 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     region: "US",
     currency: "USD",
     delivery: "Instant Digital",
-    category: "Instant eGift",
+    base: "Base 1",
     stock: 76,
     refundable: true,
     description:
@@ -162,6 +183,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     cardNumber: "4030 25** **** 5519",
     bin: "403025",
     issuer: "Sunrise Banks, N.A.",
+    city: "Atlanta",
+    state: "GA",
+    zip: "30303",
     name: "Vanilla Visa Prepaid Physical $50",
     brand: "VISA",
     cardType: "PREPAID PHYSICAL",
@@ -171,7 +195,7 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     region: "US",
     currency: "USD",
     delivery: "Physical Mail",
-    category: "Standard Prepaid",
+    base: "Base 2",
     stock: 52,
     refundable: false,
     description:
@@ -182,6 +206,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     cardNumber: "4511 29** **** 1836",
     bin: "451129",
     issuer: "The Bancorp Bank, N.A.",
+    city: "Dallas",
+    state: "TX",
+    zip: "75201",
     name: "Vanilla Visa Prepaid Physical $100",
     brand: "VISA",
     cardType: "PREPAID PHYSICAL",
@@ -191,7 +218,7 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     region: "US",
     currency: "USD",
     delivery: "Physical Mail",
-    category: "Standard Prepaid",
+    base: "Base 2",
     stock: 41,
     refundable: false,
     description:
@@ -202,6 +229,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     cardNumber: "4147 20** **** 6704",
     bin: "414720",
     issuer: "Pathward, N.A.",
+    city: "Phoenix",
+    state: "AZ",
+    zip: "85004",
     name: "Vanilla Visa Prepaid Physical $250",
     brand: "VISA",
     cardType: "PREPAID PHYSICAL",
@@ -211,7 +241,7 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     region: "US",
     currency: "USD",
     delivery: "Physical Mail",
-    category: "Standard Prepaid",
+    base: "Base 2",
     stock: 28,
     refundable: false,
     description:
@@ -222,6 +252,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     cardNumber: "4791 26** **** 9281",
     bin: "479126",
     issuer: "The Bancorp Bank, N.A.",
+    city: "Boston",
+    state: "MA",
+    zip: "02108",
     name: "Vanilla Visa Corporate Reward $500",
     brand: "VISA",
     cardType: "PREPAID EGIFT",
@@ -231,7 +264,7 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     region: "US",
     currency: "USD",
     delivery: "Instant Digital",
-    category: "Corporate Bulk",
+    base: "Base 3",
     stock: 19,
     refundable: true,
     description:
@@ -242,6 +275,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     cardNumber: "5253 62** **** 4417",
     bin: "525362",
     issuer: "Sunrise Banks, N.A.",
+    city: "Charlotte",
+    state: "NC",
+    zip: "28202",
     name: "Vanilla Mastercard Corporate Reward $250",
     brand: "MASTERCARD",
     cardType: "PREPAID EGIFT",
@@ -251,7 +287,7 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     region: "US",
     currency: "USD",
     delivery: "Instant Digital",
-    category: "Corporate Bulk",
+    base: "Base 3",
     stock: 34,
     refundable: true,
     description:
@@ -262,6 +298,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     cardNumber: "4217 83** **** 7930",
     bin: "421783",
     issuer: "Sutton Bank",
+    city: "Las Vegas",
+    state: "NV",
+    zip: "89101",
     name: "Vanilla Visa Holiday Edition $100",
     brand: "VISA",
     cardType: "PREPAID EGIFT",
@@ -271,7 +310,7 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     region: "US",
     currency: "USD",
     delivery: "Instant Digital",
-    category: "Holiday Edition",
+    base: "Base 2",
     stock: 85,
     refundable: true,
     description:
@@ -282,6 +321,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     cardNumber: "4600 12** **** 3625",
     bin: "460012",
     issuer: "Peoples Trust Company",
+    city: "Toronto",
+    state: "ON",
+    zip: "M5H 2N2",
     name: "Vanilla Visa Prepaid Canada $100",
     brand: "VISA",
     cardType: "PREPAID EGIFT",
@@ -291,7 +333,7 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     region: "CA",
     currency: "CAD",
     delivery: "Instant Digital",
-    category: "Canada Prepaid",
+    base: "Base 4",
     stock: 64,
     refundable: true,
     description:
@@ -302,6 +344,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     cardNumber: "5178 05** **** 8149",
     bin: "517805",
     issuer: "Peoples Trust Company",
+    city: "Vancouver",
+    state: "BC",
+    zip: "V6B 1A1",
     name: "Vanilla Mastercard Prepaid Canada $50",
     brand: "MASTERCARD",
     cardType: "PREPAID EGIFT",
@@ -311,7 +356,7 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     region: "CA",
     currency: "CAD",
     delivery: "Instant Digital",
-    category: "Canada Prepaid",
+    base: "Base 4",
     stock: 57,
     refundable: true,
     description:
@@ -322,6 +367,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     cardNumber: "4916 32** **** 5083",
     bin: "491632",
     issuer: "PrePay Technologies Ltd",
+    city: "London",
+    state: "ENG",
+    zip: "EC2N 2DB",
     name: "Vanilla Visa Prepaid UK £100 Eq.",
     brand: "VISA",
     cardType: "PREPAID EGIFT",
@@ -331,7 +379,7 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
     region: "UK",
     currency: "GBP",
     delivery: "Instant Digital",
-    category: "UK & EU Prepaid",
+    base: "Base 4",
     stock: 39,
     refundable: true,
     description:
@@ -342,7 +390,15 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
 const DEFAULT_CARD_META_BY_SKU = new Map(
   DEFAULT_VANILLA_GIFT_CARDS.map((card) => [
     card.sku,
-    { cardNumber: card.cardNumber, bin: card.bin, issuer: card.issuer },
+    {
+      cardNumber: card.cardNumber,
+      bin: card.bin,
+      issuer: card.issuer,
+      city: card.city,
+      state: card.state,
+      zip: card.zip,
+      base: card.base,
+    },
   ]),
 );
 
@@ -360,6 +416,10 @@ async function ensureGiftCardsSeeded(): Promise<void> {
           cardNumber: giftCardsTable.cardNumber,
           bin: giftCardsTable.bin,
           issuer: giftCardsTable.issuer,
+          city: giftCardsTable.city,
+          state: giftCardsTable.state,
+          zip: giftCardsTable.zip,
+          base: giftCardsTable.base,
         })
         .from(giftCardsTable);
       if (existing.length === 0) {
@@ -369,7 +429,15 @@ async function ensureGiftCardsSeeded(): Promise<void> {
           .onConflictDoNothing({ target: giftCardsTable.sku });
       } else {
         for (const row of existing) {
-          if (!row.cardNumber || !row.bin || !row.issuer) {
+          if (
+            !row.cardNumber ||
+            !row.bin ||
+            !row.issuer ||
+            !row.city ||
+            !row.state ||
+            !row.zip ||
+            !row.base
+          ) {
             const preset = DEFAULT_CARD_META_BY_SKU.get(row.sku);
             const fallbackBin = row.brand === "MASTERCARD" ? "511340" : "409758";
             const bin = row.bin || preset?.bin || fallbackBin;
@@ -385,9 +453,19 @@ async function ensureGiftCardsSeeded(): Promise<void> {
                   ? "PrePay Technologies Ltd"
                   : "Sutton Bank";
             const issuer = row.issuer || preset?.issuer || fallbackIssuer;
+            const fallbackLocation =
+              row.region === "CA"
+                ? { city: "Toronto", state: "ON", zip: "M5H 2N2" }
+                : row.region === "UK"
+                  ? { city: "London", state: "ENG", zip: "EC2N 2DB" }
+                  : { city: "Austin", state: "TX", zip: "78701" };
+            const city = row.city || preset?.city || fallbackLocation.city;
+            const state = row.state || preset?.state || fallbackLocation.state;
+            const zip = row.zip || preset?.zip || fallbackLocation.zip;
+            const base = row.base || preset?.base || "Base 1";
             await db
               .update(giftCardsTable)
-              .set({ cardNumber, bin, issuer })
+              .set({ cardNumber, bin, issuer, city, state, zip, base })
               .where(eq(giftCardsTable.id, row.id));
           }
         }
@@ -407,6 +485,9 @@ function serializeGiftCard(row: GiftCard) {
     cardNumber: row.cardNumber,
     bin: row.bin,
     issuer: row.issuer,
+    city: row.city,
+    state: row.state,
+    zip: row.zip,
     name: row.name,
     brand: row.brand,
     cardType: row.cardType,
@@ -416,7 +497,7 @@ function serializeGiftCard(row: GiftCard) {
     region: row.region,
     currency: row.currency,
     delivery: row.delivery,
-    category: row.category,
+    base: row.base,
     stock: row.stock,
     refundable: row.refundable,
     description: row.description,
@@ -517,19 +598,21 @@ router.get("/gift-cards", async (req, res): Promise<void> => {
       .where(eq(giftCardsTable.isActive, true))
       .orderBy(asc(giftCardsTable.denominationUsd), asc(giftCardsTable.id));
 
-    const categoryMap = new Map<string, number>();
+    const baseMap = new Map<string, number>();
     for (const row of rows) {
-      categoryMap.set(row.category, (categoryMap.get(row.category) ?? 0) + 1);
+      baseMap.set(row.base, (baseMap.get(row.base) ?? 0) + 1);
     }
-    const categories = Array.from(categoryMap.entries()).map(([name, count]) => ({
-      name,
-      count,
-    }));
+    const bases = Array.from(baseMap.entries())
+      .map(([name, count]) => ({
+        name,
+        count,
+      }))
+      .sort((a, b) => a.name.localeCompare(b.name));
 
     res.set("Cache-Control", "no-store, max-age=0");
     res.json({
       cards: rows.map(serializeGiftCard),
-      categories,
+      bases,
     });
   } catch (err) {
     req.log.error({ err }, "Failed to load Vanilla prepaid gift cards");

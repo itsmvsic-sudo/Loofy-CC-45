@@ -23,6 +23,9 @@ type GiftCardItem = {
   cardNumber: string;
   bin: string;
   issuer: string;
+  city: string;
+  state: string;
+  zip: string;
   name: string;
   brand: string;
   cardType: string;
@@ -32,13 +35,13 @@ type GiftCardItem = {
   region: string;
   currency: string;
   delivery: string;
-  category: string;
+  base: string;
   stock: number;
   refundable: boolean;
   description: string;
 };
 
-type CategorySummary = {
+type BaseSummary = {
   name: string;
   count: number;
 };
@@ -64,6 +67,9 @@ type ColumnKey =
   | 'issuer'
   | 'brand'
   | 'cardType'
+  | 'city'
+  | 'state'
+  | 'zip'
   | 'region'
   | 'price';
 
@@ -73,6 +79,9 @@ const ALL_COLUMNS: Array<{ key: ColumnKey; label: string }> = [
   { key: 'issuer', label: 'Issuer' },
   { key: 'brand', label: 'Brand' },
   { key: 'cardType', label: 'Type' },
+  { key: 'city', label: 'City' },
+  { key: 'state', label: 'State' },
+  { key: 'zip', label: 'ZIP' },
   { key: 'region', label: 'Region' },
   { key: 'price', label: 'Price' },
 ];
@@ -91,18 +100,19 @@ function formatUsd(value: number): string {
 export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps) {
   const { getToken } = useAuth();
   const [cards, setCards] = useState<GiftCardItem[]>([]);
-  const [categories, setCategories] = useState<CategorySummary[]>([]);
+  const [bases, setBases] = useState<BaseSummary[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('ALL');
-  const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
+  const [selectedBase, setSelectedBase] = useState('ALL');
+  const [isBaseMenuOpen, setIsBaseMenuOpen] = useState(false);
 
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
   const [brandFilter, setBrandFilter] = useState('ALL');
   const [binFilter, setBinFilter] = useState('ALL');
   const [typeFilter, setTypeFilter] = useState('ALL');
+  const [stateFilter, setStateFilter] = useState('ALL');
   const [regionFilter, setRegionFilter] = useState('ALL');
   const [denominationFilter, setDenominationFilter] = useState('ALL');
 
@@ -113,6 +123,9 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
     issuer: true,
     brand: true,
     cardType: true,
+    city: true,
+    state: true,
+    zip: true,
     region: true,
     price: true,
   });
@@ -124,7 +137,7 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
   const [purchaseError, setPurchaseError] = useState('');
   const [completedOrders, setCompletedOrders] = useState<PurchaseOrder[] | null>(null);
 
-  const categoryMenuRef = useRef<HTMLDivElement>(null);
+  const baseMenuRef = useRef<HTMLDivElement>(null);
   const columnsMenuRef = useRef<HTMLDivElement>(null);
 
   const loadCards = useCallback(async () => {
@@ -140,7 +153,7 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
       });
       const data = (await res.json()) as {
         cards?: GiftCardItem[];
-        categories?: CategorySummary[];
+        bases?: BaseSummary[];
         error?: string;
       };
       if (!res.ok || !Array.isArray(data.cards)) {
@@ -148,7 +161,7 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
         return;
       }
       setCards(data.cards);
-      setCategories(Array.isArray(data.categories) ? data.categories : []);
+      setBases(Array.isArray(data.bases) ? data.bases : []);
     } catch {
       setLoadError('Network error while loading gift cards.');
     } finally {
@@ -162,8 +175,8 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
 
   useEffect(() => {
     const handleOutsideClick = (event: PointerEvent) => {
-      if (!categoryMenuRef.current?.contains(event.target as Node)) {
-        setIsCategoryMenuOpen(false);
+      if (!baseMenuRef.current?.contains(event.target as Node)) {
+        setIsBaseMenuOpen(false);
       }
       if (!columnsMenuRef.current?.contains(event.target as Node)) {
         setIsColumnsMenuOpen(false);
@@ -171,7 +184,7 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
     };
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
-        setIsCategoryMenuOpen(false);
+        setIsBaseMenuOpen(false);
         setIsColumnsMenuOpen(false);
         setInfoCard(null);
         if (!isPurchasing) setCheckoutCards(null);
@@ -198,14 +211,19 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
     return Array.from(new Set(cards.map((c) => c.bin).filter(Boolean))).sort();
   }, [cards]);
 
+  const states = useMemo(() => {
+    return Array.from(new Set(cards.map((c) => c.state).filter(Boolean))).sort();
+  }, [cards]);
+
   const filteredCards = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const compactQ = q.replace(/\s+/g, '');
     return cards.filter((card) => {
-      if (selectedCategory !== 'ALL' && card.category !== selectedCategory) return false;
+      if (selectedBase !== 'ALL' && card.base !== selectedBase) return false;
       if (brandFilter !== 'ALL' && card.brand !== brandFilter) return false;
       if (binFilter !== 'ALL' && card.bin !== binFilter) return false;
       if (typeFilter !== 'ALL' && card.cardType !== typeFilter) return false;
+      if (stateFilter !== 'ALL' && card.state !== stateFilter) return false;
       if (regionFilter !== 'ALL' && card.region !== regionFilter) return false;
       if (denominationFilter !== 'ALL' && card.denominationUsd !== Number(denominationFilter)) {
         return false;
@@ -216,21 +234,26 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
         card.cardNumber.replace(/\s+/g, '').toLowerCase().includes(compactQ) ||
         card.bin.toLowerCase().includes(compactQ) ||
         card.issuer.toLowerCase().includes(q) ||
+        card.city.toLowerCase().includes(q) ||
+        card.state.toLowerCase().includes(q) ||
+        card.zip.toLowerCase().includes(q) ||
+        card.zip.replace(/\s+/g, '').toLowerCase().includes(compactQ) ||
         card.name.toLowerCase().includes(q) ||
         card.sku.toLowerCase().includes(q) ||
         card.brand.toLowerCase().includes(q) ||
-        card.category.toLowerCase().includes(q) ||
+        card.base.toLowerCase().includes(q) ||
         card.region.toLowerCase().includes(q) ||
         card.delivery.toLowerCase().includes(q) ||
         String(card.denominationUsd).includes(q)
       );
     });
-  }, [cards, searchQuery, selectedCategory, brandFilter, binFilter, typeFilter, regionFilter, denominationFilter]);
+  }, [cards, searchQuery, selectedBase, brandFilter, binFilter, typeFilter, stateFilter, regionFilter, denominationFilter]);
 
   const activeFilterCount =
     (brandFilter !== 'ALL' ? 1 : 0) +
     (binFilter !== 'ALL' ? 1 : 0) +
     (typeFilter !== 'ALL' ? 1 : 0) +
+    (stateFilter !== 'ALL' ? 1 : 0) +
     (regionFilter !== 'ALL' ? 1 : 0) +
     (denominationFilter !== 'ALL' ? 1 : 0);
 
@@ -519,7 +542,7 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
 
         .gc-filters-panel {
           display: grid;
-          grid-template-columns: repeat(5, minmax(0, 1fr));
+          grid-template-columns: repeat(3, minmax(0, 1fr));
           gap: 10px;
           margin-bottom: 14px;
           border: 1px solid var(--gc-line);
@@ -1003,7 +1026,7 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
       <header className="gc-heading">
         <h1 className="gc-title" data-testid="text-buy-cards-title">Buy Cards</h1>
         <p className="gc-subtitle">
-          Purchase Vanilla prepaid gift cards from available inventory
+          Purchase cards from available inventory
         </p>
       </header>
 
@@ -1013,52 +1036,52 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
           <input
             type="text"
             className="gc-search-input"
-            placeholder="Search card number, BIN, issuer, brand, region..."
+            placeholder="Search card number, BIN, issuer, city, state, ZIP..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             data-testid="input-search-cards"
           />
         </div>
 
-        <div className="gc-cat-group" ref={categoryMenuRef}>
-          <span className="gc-cat-label">Filter by Category:</span>
+        <div className="gc-cat-group" ref={baseMenuRef}>
+          <span className="gc-cat-label">Filter by Base:</span>
           <button
             type="button"
             className="gc-dropdown-trigger"
-            aria-expanded={isCategoryMenuOpen}
-            onClick={() => setIsCategoryMenuOpen((open) => !open)}
-            data-testid="button-filter-category"
+            aria-expanded={isBaseMenuOpen}
+            onClick={() => setIsBaseMenuOpen((open) => !open)}
+            data-testid="button-filter-base"
           >
-            <span>{selectedCategory === 'ALL' ? 'All Categories' : selectedCategory}</span>
+            <span>{selectedBase === 'ALL' ? 'All Bases' : selectedBase}</span>
             <ChevronDown size={14} aria-hidden="true" />
           </button>
-          {isCategoryMenuOpen && (
-            <div className="gc-dropdown-menu" role="listbox" data-testid="menu-filter-category">
+          {isBaseMenuOpen && (
+            <div className="gc-dropdown-menu" role="listbox" data-testid="menu-filter-base">
               <button
                 type="button"
-                className={`gc-dropdown-item${selectedCategory === 'ALL' ? ' is-selected' : ''}`}
+                className={`gc-dropdown-item${selectedBase === 'ALL' ? ' is-selected' : ''}`}
                 onClick={() => {
-                  setSelectedCategory('ALL');
-                  setIsCategoryMenuOpen(false);
+                  setSelectedBase('ALL');
+                  setIsBaseMenuOpen(false);
                 }}
               >
-                <span>All Categories ({cards.length} cards)</span>
-                {selectedCategory === 'ALL' && <Check size={14} aria-hidden="true" />}
+                <span>All Bases ({cards.length} cards)</span>
+                {selectedBase === 'ALL' && <Check size={14} aria-hidden="true" />}
               </button>
-              {categories.map((cat) => (
+              {bases.map((baseItem) => (
                 <button
                   type="button"
-                  key={cat.name}
-                  className={`gc-dropdown-item${selectedCategory === cat.name ? ' is-selected' : ''}`}
+                  key={baseItem.name}
+                  className={`gc-dropdown-item${selectedBase === baseItem.name ? ' is-selected' : ''}`}
                   onClick={() => {
-                    setSelectedCategory(cat.name);
-                    setIsCategoryMenuOpen(false);
+                    setSelectedBase(baseItem.name);
+                    setIsBaseMenuOpen(false);
                   }}
                 >
                   <span>
-                    {cat.name} ({cat.count} cards)
+                    {baseItem.name} ({baseItem.count} cards)
                   </span>
-                  {selectedCategory === cat.name && <Check size={14} aria-hidden="true" />}
+                  {selectedBase === baseItem.name && <Check size={14} aria-hidden="true" />}
                 </button>
               ))}
             </div>
@@ -1121,6 +1144,23 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
               <option value="ALL">All Types</option>
               <option value="PREPAID EGIFT">PREPAID EGIFT</option>
               <option value="PREPAID PHYSICAL">PREPAID PHYSICAL</option>
+            </select>
+          </div>
+          <div className="gc-filter-field">
+            <label htmlFor="gc-state-filter">State</label>
+            <select
+              id="gc-state-filter"
+              className="gc-filter-select"
+              value={stateFilter}
+              onChange={(e) => setStateFilter(e.target.value)}
+              data-testid="select-state-filter"
+            >
+              <option value="ALL">All States</option>
+              {states.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
             </select>
           </div>
           <div className="gc-filter-field">
@@ -1250,6 +1290,9 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
                 {visibleColumns.issuer && <th>Issuer</th>}
                 {visibleColumns.brand && <th>Brand</th>}
                 {visibleColumns.cardType && <th>Type</th>}
+                {visibleColumns.city && <th>City</th>}
+                {visibleColumns.state && <th>State</th>}
+                {visibleColumns.zip && <th>ZIP</th>}
                 {visibleColumns.region && <th>Region</th>}
                 {visibleColumns.price && <th>Price</th>}
                 <th>Actions</th>
@@ -1309,6 +1352,19 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
                         </td>
                       )}
                       {visibleColumns.cardType && <td>{card.cardType}</td>}
+                      {visibleColumns.city && (
+                        <td data-testid={`text-card-city-${card.sku}`}>{card.city}</td>
+                      )}
+                      {visibleColumns.state && (
+                        <td data-testid={`text-card-state-${card.sku}`}>
+                          <span className="gc-tag-pill">{card.state}</span>
+                        </td>
+                      )}
+                      {visibleColumns.zip && (
+                        <td className="gc-card-number" data-testid={`text-card-zip-${card.sku}`}>
+                          {card.zip}
+                        </td>
+                      )}
                       {visibleColumns.region && <td>{card.region}</td>}
                       {visibleColumns.price && (
                         <td className="gc-price">{formatUsd(card.priceUsd)}</td>
@@ -1387,6 +1443,18 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
                 <strong>{infoCard.issuer}</strong>
               </div>
               <div className="gc-detail-item">
+                <small>City</small>
+                <strong>{infoCard.city}</strong>
+              </div>
+              <div className="gc-detail-item">
+                <small>State</small>
+                <strong>{infoCard.state}</strong>
+              </div>
+              <div className="gc-detail-item">
+                <small>ZIP</small>
+                <strong className="gc-card-number">{infoCard.zip}</strong>
+              </div>
+              <div className="gc-detail-item">
                 <small>Network</small>
                 <strong>{infoCard.brand}</strong>
               </div>
@@ -1409,6 +1477,10 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
                 <strong>
                   {infoCard.region} · {infoCard.delivery}
                 </strong>
+              </div>
+              <div className="gc-detail-item">
+                <small>Base</small>
+                <strong>{infoCard.base}</strong>
               </div>
               <div className="gc-detail-item">
                 <small>Total Price</small>

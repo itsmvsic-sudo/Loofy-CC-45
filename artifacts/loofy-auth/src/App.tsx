@@ -5,7 +5,6 @@ import {
   ClerkProvider,
   Show,
   SignIn,
-  SignUp,
   useClerk,
   useUser,
 } from '@clerk/react';
@@ -13,6 +12,11 @@ import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
 import { Link, Route, Switch, Redirect, useLocation, Router as WouterRouter } from 'wouter';
 import { ErrorBoundary } from '@/components/error-boundary';
+import {
+  CustomForgotPasswordPage,
+  CustomSignInPage,
+  CustomSignUpPage,
+} from '@/components/auth/CustomAuthPages';
 
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -85,54 +89,23 @@ const clerkAppearance = {
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <a href={basePath || '/'} className={`inline-flex items-center ${compact ? 'gap-1.5' : 'gap-2.5'} no-underline`} aria-label="Loofy.cc home" data-testid="brand-home">
-      <img src={`${basePath}/logo.svg`} alt="" className={compact ? 'h-5 w-5' : 'h-8 w-8'} />
-      <span className={`brand-wordmark text-[#f0f1eb] ${compact ? 'text-[15px]' : 'text-[20px]'}`}>loofy<span className="text-[#83e2c2]">.</span>cc</span>
+      <img
+        src={`${basePath}/loofy-character.png`}
+        alt="Loofy mascot"
+        className={`brand-mark ${compact ? 'brand-mark-compact' : 'brand-mark-large'}`}
+      />
+      <span className={`brand-wordmark text-[#f0f1eb] ${compact ? 'text-[17px]' : 'text-[20px]'}`}>loofy<span className="text-[#83e2c2]">.</span>cc</span>
     </a>
   );
 }
 
 function LegalFooter() {
   return (
-    <footer className="mt-10 flex items-center justify-center gap-3 text-[11px] tracking-[.02em] text-[#7f8785]">
-      <a className="transition-colors hover:text-[#b9c9c2]" href={`${basePath}/privacy`} data-testid="privacy-link">Privacy</a>
+    <footer className="mt-10 flex items-center justify-center gap-3 text-[12px] tracking-[.02em] text-[#7f8785]">
+      <a className="transition-colors hover:text-[#b9c9c2]" href={`${basePath}/privacy`} data-testid="privacy-link">Privacy Policy</a>
       <span className="h-1 w-1 rounded-full bg-[#4b5552]" aria-hidden="true" />
-      <a className="transition-colors hover:text-[#b9c9c2]" href={`${basePath}/terms`} data-testid="terms-link">Terms</a>
+      <a className="transition-colors hover:text-[#b9c9c2]" href={`${basePath}/terms`} data-testid="terms-link">Terms of Service</a>
     </footer>
-  );
-}
-
-function Home() {
-  return (
-    <main className="page-shell flex min-h-[100dvh] flex-col items-center justify-center px-5 py-10">
-      <div className="starfield" aria-hidden="true" />
-      <div className="page-enter relative z-[1] flex w-full max-w-[620px] flex-col items-center text-center">
-        <Brand />
-        <div className="mt-16 flex items-center gap-2 rounded-full border border-[#34413d] bg-[#111714]/80 px-3 py-1.5 text-[10px] font-semibold uppercase tracking-[.18em] text-[#a8d9c7]">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#83e2c2]" />
-          Your corner of the internet
-        </div>
-        <h1 className="mt-7 max-w-[580px] font-['Manrope'] text-[clamp(2.75rem,8vw,5.2rem)] font-semibold leading-[.99] tracking-[-.075em] text-[#f1f0e9]">
-          A little space<br /><span className="text-[#83e2c2]">that’s yours.</span>
-        </h1>
-        <p className="mt-6 max-w-[390px] text-[15px] leading-7 text-[#a3aaa7]">
-          Welcome to Loofy. Sign in to your account, or make a new one to get started.
-        </p>
-        <div className="mt-9 flex w-full max-w-[370px] flex-col gap-3 sm:flex-row">
-          <a href={`${basePath}/sign-in`} data-testid="welcome-sign-in" className="inline-flex h-12 flex-1 items-center justify-center rounded-xl border border-[#37413f] bg-[#171c1d] px-6 text-sm font-semibold text-[#e8ece7] transition-all hover:-translate-y-0.5 hover:border-[#667b72] hover:bg-[#1e2625]">
-            Sign in
-          </a>
-          <a href={`${basePath}/sign-up`} data-testid="welcome-sign-up" className="inline-flex h-12 flex-1 items-center justify-center rounded-xl bg-[#83e2c2] px-6 text-sm font-bold text-[#0f1915] transition-all hover:-translate-y-0.5 hover:bg-[#a1edd3]">
-            Create account <span className="ml-2 text-lg leading-none" aria-hidden="true">↗</span>
-          </a>
-        </div>
-        <div className="mt-16 flex items-center gap-2 text-[11px] text-[#747d79]">
-          <span className="inline-block h-px w-8 bg-[#303835]" />
-          A quieter way to arrive.
-          <span className="inline-block h-px w-8 bg-[#303835]" />
-        </div>
-        <LegalFooter />
-      </div>
-    </main>
   );
 }
 
@@ -140,12 +113,25 @@ function HomeRedirect() {
   return (
     <>
       <Show when="signed-in"><Redirect to="/account" /></Show>
-      <Show when="signed-out"><Home /></Show>
+      <Show when="signed-out"><CustomSignInShell /></Show>
     </>
   );
 }
 
-function SignInPage() {
+function CustomSignInShell() {
+  return (
+    <main className="page-shell auth-page auth-sign-in">
+      <div className="starfield" aria-hidden="true" />
+      <div className="auth-page-content page-enter" data-testid="sign-in-panel">
+        <div className="auth-brand"><Brand compact /></div>
+        <CustomSignInPage />
+        <LegalFooter />
+      </div>
+    </main>
+  );
+}
+
+function ClerkSignInPage() {
   return (
     <main className="page-shell auth-page">
       <div className="starfield" aria-hidden="true" />
@@ -158,13 +144,32 @@ function SignInPage() {
   );
 }
 
+function SignInRoute() {
+  const [location] = useLocation();
+  const route = stripBase(location).split('?')[0].replace(/\/$/, '') || '/';
+  return route === '/sign-in' ? <CustomSignInShell /> : <ClerkSignInPage />;
+}
+
+function ForgotPasswordShell() {
+  return (
+    <main className="page-shell auth-page auth-forgot-page">
+      <div className="starfield" aria-hidden="true" />
+      <div className="auth-page-content page-enter" data-testid="forgot-password-panel">
+        <div className="auth-brand"><Brand compact /></div>
+        <CustomForgotPasswordPage />
+        <LegalFooter />
+      </div>
+    </main>
+  );
+}
+
 function SignUpPage() {
   return (
     <main className="page-shell auth-page">
       <div className="starfield" aria-hidden="true" />
       <div className="auth-page-content page-enter" data-testid="sign-up-panel">
         <div className="auth-brand"><Brand compact /></div>
-        <SignUp routing="path" path={`${basePath}/sign-up`} signInUrl={`${basePath}/sign-in`} />
+        <CustomSignUpPage />
         <LegalFooter />
       </div>
     </main>
@@ -279,15 +284,11 @@ function PolicyPage({ kind }: { kind: 'terms' | 'privacy' }) {
             <Link href={`${basePath}/sign-up`} data-testid="policy-register">Back to Register</Link>
             <Link href={`${basePath}/sign-in`} data-testid="policy-login">Back to Login</Link>
           </div>
-          <p className="policy-draft">Starter copy — review before launch.</p>
         </article>
+        <LegalFooter />
       </div>
     </main>
   );
-}
-
-function ForgotPasswordRedirect() {
-  return <Redirect to="/sign-in/forgot-password" />;
 }
 
 function NotFound() {
@@ -320,8 +321,8 @@ function ClerkProviderWithRoutes() {
       signInUrl={`${basePath}/sign-in`}
       signUpUrl={`${basePath}/sign-up`}
       localization={{
-        signIn: { start: { title: 'Welcome back', subtitle: 'Sign in to return to your Loofy space.' } },
-        signUp: { start: { title: 'Make yourself at home', subtitle: 'Create an account to get started.' } },
+        signIn: { start: { title: 'Login to your account', subtitle: 'Enter your email to continue.' } },
+        signUp: { start: { title: 'Create your account', subtitle: 'Enter your details to get started.' } },
       }}
       routerPush={(to) => setLocation(stripBase(to))}
       routerReplace={(to) => setLocation(stripBase(to), { replace: true })}
@@ -343,8 +344,11 @@ function ClerkProviderWithRoutes() {
           <Switch>
             <Route path="/" component={HomeRedirect} />
             <Route path="/account" component={AccountRoute} />
-            <Route path="/forgot-password" component={ForgotPasswordRedirect} />
-            <Route path="/sign-in/*?" component={SignInPage} />
+            <Route path="/forgot-password" component={ForgotPasswordShell} />
+            <Route path="/sign-in/forgot-password" component={ForgotPasswordShell} />
+            <Route path="/sign-in" component={SignInRoute} />
+            <Route path="/sign-in/*?" component={ClerkSignInPage} />
+            <Route path="/sign-in/*?" component={ClerkSignInPage} />
             <Route path="/sign-up/*?" component={SignUpPage} />
             <Route path="/terms"><PolicyPage kind="terms" /></Route>
             <Route path="/privacy"><PolicyPage kind="privacy" /></Route>

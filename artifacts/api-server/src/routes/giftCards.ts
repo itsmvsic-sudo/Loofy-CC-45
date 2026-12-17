@@ -630,14 +630,28 @@ router.get("/gift-cards/orders", async (req, res): Promise<void> => {
 
   try {
     const rows = await db
-      .select()
+      .select({
+        order: giftCardOrdersTable,
+        base: giftCardsTable.base,
+        bin: giftCardsTable.bin,
+      })
       .from(giftCardOrdersTable)
+      .leftJoin(
+        giftCardsTable,
+        eq(giftCardOrdersTable.cardId, giftCardsTable.id),
+      )
       .where(eq(giftCardOrdersTable.userId, userId))
       .orderBy(desc(giftCardOrdersTable.createdAt))
       .limit(100);
 
     res.set("Cache-Control", "no-store, max-age=0");
-    res.json({ orders: rows.map(serializeOrder) });
+    res.json({
+      orders: rows.map(({ order, base, bin }) => ({
+        ...serializeOrder(order),
+        base: base ?? "",
+        bin: bin ?? "",
+      })),
+    });
   } catch (err) {
     req.log.error({ err }, "Failed to load card orders");
     res.status(500).json({ error: "Failed to load card orders." });

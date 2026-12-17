@@ -106,6 +106,46 @@ a { color: inherit; }
   pointer-events: none;
   background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.92' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='.6'/%3E%3C/svg%3E");
 }
+.account-snow {
+  position: fixed;
+  z-index: 0;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.account-snow::before,
+.account-snow::after {
+  position: absolute;
+  inset: 0;
+  content: '';
+  background-repeat: repeat;
+  background-size: 320px 320px;
+  pointer-events: none;
+  will-change: background-position;
+}
+.account-snow::before {
+  opacity: .47;
+  background-image:
+    radial-gradient(ellipse 1.2px 11px at 34px 46px, rgba(255,255,255,.9) 48%, transparent 58%),
+    radial-gradient(ellipse 1px 15px at 132px 112px, rgba(255,255,255,.82) 48%, transparent 58%),
+    radial-gradient(ellipse 1.4px 12px at 238px 58px, rgba(255,255,255,.86) 48%, transparent 58%),
+    radial-gradient(ellipse 1px 14px at 76px 244px, rgba(255,255,255,.76) 48%, transparent 58%),
+    radial-gradient(ellipse 1.2px 10px at 276px 218px, rgba(255,255,255,.82) 48%, transparent 58%);
+  animation: account-snowfall 6s linear infinite;
+}
+.account-snow::after {
+  opacity: .33;
+  background-image:
+    radial-gradient(ellipse 1.5px 19px at 82px 28px, rgba(255,255,255,.76) 48%, transparent 58%),
+    radial-gradient(ellipse 1.2px 16px at 198px 166px, rgba(255,255,255,.7) 48%, transparent 58%),
+    radial-gradient(ellipse 1.5px 21px at 292px 274px, rgba(255,255,255,.78) 48%, transparent 58%),
+    radial-gradient(ellipse 1px 17px at 24px 188px, rgba(255,255,255,.68) 48%, transparent 58%);
+  animation: account-snowfall 9s linear infinite;
+}
+@keyframes account-snowfall {
+  from { background-position: 0 0; }
+  to { background-position: 0 320px; }
+}
 .page-shell { position: relative; z-index: 1; min-height: 100dvh; }
 .brand-wordmark { font-family: 'Manrope', sans-serif; letter-spacing: -.075em; font-weight: 800; }
 .brand-mark {
@@ -837,6 +877,7 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   .account-sidebar, .account-overlay, .account-signout { transition: none; }
   .account-loading-line { animation: none; }
+  .account-snow::before, .account-snow::after { animation: none; }
 }
 
 .account-topbar-left { min-width: 0; }
@@ -987,6 +1028,8 @@ a.account-balance-pill:hover { border-color: #464d50; background: #212527; }
 .account-light .account-user-email { color: #5c655e; }
 .account-light .account-user-menu:hover { background: #e5e4df; color: #27302c; }
 .account-light .account-main { background: #e9e8e4; }
+.account-light .account-snow::before,
+.account-light .account-snow::after { filter: invert(1); opacity: .11; }
 .account-light .account-eyebrow { color: #5b635d; }
 .account-light .account-eyebrow-mark { background: #d75b56; }
 .account-light .account-heading { color: #242a27; }

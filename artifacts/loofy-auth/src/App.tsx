@@ -67,6 +67,7 @@ import {
 import { ApplyRolesPage } from '@/components/account/ApplyRolesPage';
 import { AccountSettingsPage } from '@/components/account/AccountSettingsPage';
 import { MyDepositsPage } from '@/components/account/MyDepositsPage';
+import { MyOrdersPage } from '@/components/account/MyOrdersPage';
 import { BuyCardsPage } from '@/components/account/BuyCardsPage';
 import { AdminDashboard } from '@/components/admin/AdminDashboard';
 
@@ -252,6 +253,7 @@ function AccountPage() {
   const isApplyRolesPage = accountPath === '/account/apply-roles';
   const isSettingsPage = accountPath === '/account/settings';
   const isMyDepositsPage = accountPath === '/account/my-deposits';
+  const isCardOrdersPage = accountPath === '/account/card-orders';
   const isBuyCardsPage = accountPath === '/account/buy-cards';
   const isAdminPage = accountPath === '/account/admin';
   const [balanceUsd, setBalanceUsd] = useState<number | null>(null);
@@ -418,6 +420,7 @@ function AccountPage() {
 
   return (
     <main className={`account-shell${isLightMode ? ' account-light' : ''}${isSidebarCollapsed ? ' account-sidebar-collapsed' : ''}`} data-testid="account-shell">
+      <div className="account-snow" aria-hidden="true" />
       <button
         type="button"
         aria-label="Close navigation"
@@ -466,6 +469,8 @@ function AccountPage() {
                   ? '/account'
                   : label === 'Buy Cards'
                     ? '/account/buy-cards'
+                    : label === 'Card Orders'
+                      ? '/account/card-orders'
                     : label === 'Referral'
                     ? '/account/referral'
                     : label === 'Deposit'
@@ -491,6 +496,8 @@ function AccountPage() {
                                     : null;
                 const active = isBuyCardsPage
                   ? label === 'Buy Cards'
+                  : isCardOrdersPage
+                    ? label === 'Card Orders'
                   : isReferralPage
                   ? label === 'Referral'
                   : isDepositPage
@@ -758,6 +765,8 @@ function AccountPage() {
               <AccountSettingsPage />
             ) : isMyDepositsPage ? (
               <MyDepositsPage />
+            ) : isCardOrdersPage ? (
+              <MyOrdersPage />
             ) : isBuyCardsPage ? (
               <BuyCardsPage balanceUsd={balanceUsd} onBalanceUpdated={() => void refreshSummary()} />
             ) : isAdminPage ? (
@@ -902,6 +911,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/account/buy-cards" component={AccountRoute} />
             <Route path="/account/deposit" component={AccountRoute} />
             <Route path="/account/my-deposits" component={AccountRoute} />
+            <Route path="/account/card-orders" component={AccountRoute} />
             <Route path="/account/redeem" component={AccountRoute} />
             <Route path="/account/leaderboard" component={AccountRoute} />
             <Route path="/account/vip" component={AccountRoute} />

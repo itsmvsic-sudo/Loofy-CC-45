@@ -514,8 +514,12 @@ export function CreateTicketPage() {
 
   const [issueType, setIssueType] = useState('Other');
   const [relatedType, setRelatedType] = useState('Order');
-  const [relatedRef, setRelatedRef] = useState('');
-  const [subject, setSubject] = useState('');
+  const [relatedRef, setRelatedRef] = useState(
+    () => new URLSearchParams(window.location.search).get('relatedRef') ?? '',
+  );
+  const [subject, setSubject] = useState(
+    () => new URLSearchParams(window.location.search).get('subject') ?? '',
+  );
   const [message, setMessage] = useState('');
   const [attachments, setAttachments] = useState<TicketAttachment[]>([]);
   const [isSubmitting, setIsSubmitting] = useState(false);

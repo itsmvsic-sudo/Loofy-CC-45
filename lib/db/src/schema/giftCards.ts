@@ -30,6 +30,7 @@ export const giftCardsTable = pgTable("gift_cards", {
   stock: integer("stock").notNull().default(0),
   refundable: boolean("refundable").notNull().default(true),
   description: text("description").notNull(),
+  serialPayload: text("serial_payload"),
   isActive: boolean("is_active").notNull().default(true),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
 });

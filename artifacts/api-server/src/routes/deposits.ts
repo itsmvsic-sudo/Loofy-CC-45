@@ -14,6 +14,7 @@ import {
   type ManualDepositRequest,
 } from "@workspace/db";
 import { creditReferralRewardIfEligible } from "./referrals";
+import { getAccountBalance } from "../lib/account-balance";
 
 const router: IRouter = Router();
 
@@ -391,7 +392,7 @@ router.get("/account/summary", async (req, res): Promise<void> => {
     const redeemedAmountUsd = redeemedRows.reduce((sum, r) => sum + Number(r.amountUsd), 0);
     const referralRewardsUsd = referralRewardRows.reduce((sum, r) => sum + Number(r.rewardAmountUsd), 0);
     const spentAmountUsd = giftCardOrderRows.reduce((sum, r) => sum + Number(r.totalPriceUsd), 0);
-    const balanceUsd = Math.round(Math.max(0, paidAmountUsd + redeemedAmountUsd + referralRewardsUsd - spentAmountUsd) * 100) / 100;
+    const balanceUsd = await getAccountBalance(userId);
     const paidCount = paidAmounts.length;
     const totalCount = cryptoRows.length + manualRows.length;
     const averagePaidUsd = paidCount > 0 ? Math.round((paidAmountUsd / paidCount) * 100) / 100 : 0;
@@ -485,9 +486,7 @@ router.get("/deposits", async (req, res): Promise<void> => {
       .orderBy(desc(depositsTable.createdAt))
       .limit(50);
 
-    const balanceUsd = rows
-      .filter((r) => r.status === "finished" || r.status === "confirmed")
-      .reduce((sum, r) => sum + Number(r.priceAmount), 0);
+    const balanceUsd = await getAccountBalance(userId);
 
     res.json({
       deposits: rows.map(serializeDeposit),

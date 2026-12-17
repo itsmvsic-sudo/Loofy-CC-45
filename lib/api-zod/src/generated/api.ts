@@ -248,6 +248,148 @@ export const GetAdminManualDepositHistoryResponse = zod.object({
 
 
 /**
+ * @summary Search and page through user accounts
+ */
+export const getAdminUsersQueryPageDefault = 1;
+export const getAdminUsersQueryPageMin = 1;
+
+export const getAdminUsersQueryPageSizeDefault = 25;
+export const getAdminUsersQueryPageSizeMin = 1;
+export const getAdminUsersQueryPageSizeMax = 50;
+
+export const getAdminUsersQueryQueryMax = 100;
+
+
+
+export const GetAdminUsersQueryParams = zod.object({
+  "page": zod.coerce.number().int().min(getAdminUsersQueryPageMin).default(getAdminUsersQueryPageDefault),
+  "pageSize": zod.coerce.number().int().min(getAdminUsersQueryPageSizeMin).max(getAdminUsersQueryPageSizeMax).default(getAdminUsersQueryPageSizeDefault),
+  "query": zod.coerce.string().max(getAdminUsersQueryQueryMax).optional()
+})
+
+export const GetAdminUsersResponse = zod.object({
+  "users": zod.array(zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "isAdmin": zod.boolean()
+})),
+  "page": zod.int(),
+  "pageSize": zod.int(),
+  "total": zod.int(),
+  "totalPages": zod.int()
+})
+
+
+/**
+ * @summary Load a user's account, orders, and adjustment history
+ */
+export const getAdminUserPathUserIdMin = 1;
+export const getAdminUserPathUserIdMax = 128;
+
+
+
+export const GetAdminUserParams = zod.object({
+  "userId": zod.coerce.string().min(getAdminUserPathUserIdMin).max(getAdminUserPathUserIdMax)
+})
+
+export const GetAdminUserResponse = zod.object({
+  "user": zod.object({
+  "id": zod.string(),
+  "name": zod.string(),
+  "email": zod.string(),
+  "createdAt": zod.coerce.date(),
+  "isAdmin": zod.boolean()
+}).and(zod.object({
+  "lastSignInAt": zod.coerce.date().nullable(),
+  "balanceUsd": zod.number()
+})),
+  "orders": zod.array(zod.object({
+  "id": zod.int(),
+  "orderCode": zod.string(),
+  "cardName": zod.string(),
+  "sku": zod.string(),
+  "brand": zod.string(),
+  "quantity": zod.int(),
+  "totalPriceUsd": zod.number(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "adjustments": zod.array(zod.object({
+  "id": zod.int(),
+  "adminUserId": zod.string(),
+  "direction": zod.enum(['credit', 'debit']),
+  "amountUsd": zod.number(),
+  "reason": zod.string(),
+  "balanceBeforeUsd": zod.number(),
+  "balanceAfterUsd": zod.number(),
+  "createdAt": zod.coerce.date()
+}))
+})
+
+
+/**
+ * @summary Record a reasoned account balance adjustment
+ */
+export const createAdminUserAdjustmentPathUserIdMin = 1;
+export const createAdminUserAdjustmentPathUserIdMax = 128;
+
+
+
+export const CreateAdminUserAdjustmentParams = zod.object({
+  "userId": zod.coerce.string().min(createAdminUserAdjustmentPathUserIdMin).max(createAdminUserAdjustmentPathUserIdMax)
+})
+
+export const createAdminUserAdjustmentBodyAmountUsdExclusiveMin = 0;
+export const createAdminUserAdjustmentBodyAmountUsdMax = 100000;
+export const createAdminUserAdjustmentBodyAmountUsdMultipleOf = 0.01;
+
+export const createAdminUserAdjustmentBodyReasonMin = 1;
+export const createAdminUserAdjustmentBodyReasonMax = 500;
+
+
+
+export const CreateAdminUserAdjustmentBody = zod.object({
+  "direction": zod.enum(['credit', 'debit']),
+  "amountUsd": zod.number().gt(createAdminUserAdjustmentBodyAmountUsdExclusiveMin).max(createAdminUserAdjustmentBodyAmountUsdMax).multipleOf(createAdminUserAdjustmentBodyAmountUsdMultipleOf),
+  "reason": zod.string().min(createAdminUserAdjustmentBodyReasonMin).max(createAdminUserAdjustmentBodyReasonMax)
+})
+
+export const CreateAdminUserAdjustmentResponse = zod.object({
+  "ok": zod.boolean(),
+  "message": zod.string(),
+  "balanceUsd": zod.number()
+})
+
+
+/**
+ * @summary Grant a user the admin role
+ */
+export const grantAdminUserRolePathUserIdMin = 1;
+export const grantAdminUserRolePathUserIdMax = 128;
+
+
+
+export const GrantAdminUserRoleParams = zod.object({
+  "userId": zod.coerce.string().min(grantAdminUserRolePathUserIdMin).max(grantAdminUserRolePathUserIdMax)
+})
+
+export const GrantAdminUserRoleResponse = zod.object({
+  "ok": zod.boolean(),
+  "message": zod.string(),
+  "createdCodes": zod.array(zod.object({
+  "id": zod.int(),
+  "code": zod.string(),
+  "amountUsd": zod.number(),
+  "redeemedBy": zod.string().nullable(),
+  "expiresAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date()
+})).optional()
+})
+
+
+/**
  * @summary Load a ticket and its conversation
  */
 export const getAdminTicketPathTicketIdMin = 1;

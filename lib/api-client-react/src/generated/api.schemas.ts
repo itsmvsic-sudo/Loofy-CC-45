@@ -359,6 +359,93 @@ export interface AdminActionResult {
   createdCodes?: AdminRedeemCode[];
 }
 
+export interface AdminUserSummary {
+  id: string;
+  name: string;
+  email: string;
+  createdAt: string;
+  isAdmin: boolean;
+}
+
+export interface AdminUserDirectory {
+  users: AdminUserSummary[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+}
+
+export type AdminUserDetailUser = AdminUserSummary & ({
+  /** @nullable */
+  lastSignInAt: string | null;
+  balanceUsd: number;
+});
+
+export interface AdminUserOrder {
+  id: number;
+  orderCode: string;
+  cardName: string;
+  sku: string;
+  brand: string;
+  quantity: number;
+  totalPriceUsd: number;
+  status: string;
+  createdAt: string;
+}
+
+export type AdminUserAdjustmentDirection = typeof AdminUserAdjustmentDirection[keyof typeof AdminUserAdjustmentDirection];
+
+
+export const AdminUserAdjustmentDirection = {
+  credit: 'credit',
+  debit: 'debit',
+} as const;
+
+export interface AdminUserAdjustment {
+  id: number;
+  adminUserId: string;
+  direction: AdminUserAdjustmentDirection;
+  amountUsd: number;
+  reason: string;
+  balanceBeforeUsd: number;
+  balanceAfterUsd: number;
+  createdAt: string;
+}
+
+export interface AdminUserDetail {
+  user: AdminUserDetailUser;
+  orders: AdminUserOrder[];
+  adjustments: AdminUserAdjustment[];
+}
+
+export type AdminUserAdjustmentInputDirection = typeof AdminUserAdjustmentInputDirection[keyof typeof AdminUserAdjustmentInputDirection];
+
+
+export const AdminUserAdjustmentInputDirection = {
+  credit: 'credit',
+  debit: 'debit',
+} as const;
+
+export interface AdminUserAdjustmentInput {
+  direction: AdminUserAdjustmentInputDirection;
+  /**
+     * @maximum 100000
+     * @exclusiveMinimum 0
+     */
+  amountUsd: number;
+  /**
+     * @minLength 1
+     * @maxLength 500
+     */
+  reason: string;
+}
+
+export interface AdminUserAdjustmentResult {
+  ok: boolean;
+  message: string;
+  balanceUsd: number;
+}
+
 export type GetAdminManualDepositHistoryParams = {
   status: GetAdminManualDepositHistoryStatus;
   /**
@@ -380,4 +467,16 @@ export const GetAdminManualDepositHistoryStatus = {
   approved: 'approved',
   rejected: 'rejected',
 } as const;
+
+export type GetAdminUsersParams = {
+  /** @minimum 1 */
+  page?: number;
+  /**
+   * @minimum 1
+   * @maximum 50
+   */
+  pageSize?: number;
+  /** @maxLength 100 */
+  query?: string;
+};
 

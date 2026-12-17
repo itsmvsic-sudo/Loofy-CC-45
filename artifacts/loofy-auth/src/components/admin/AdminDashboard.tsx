@@ -4,10 +4,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import {
   getGetAdminDataQueryKey,
   getGetAdminManualDepositHistoryQueryKey,
+  getGetAdminUserQueryKey,
+  getGetAdminUsersQueryKey,
   getGetAdminTicketQueryKey,
-  useGetAdminManualDepositHistory,
   useGetAdminData,
+  useGetAdminManualDepositHistory,
+  useGetAdminUser,
+  useGetAdminUsers,
   useGetAdminTicket,
+  useCreateAdminUserAdjustment,
+  useGrantAdminUserRole,
   usePerformAdminAction,
 } from '@workspace/api-client-react';
 import type { AdminActionInput, AdminManualDeposit, AdminTicket } from '@workspace/api-client-react';
@@ -31,11 +37,12 @@ import {
   Settings2,
   ShieldCheck,
   Ticket,
+  UserRound,
   X,
 } from 'lucide-react';
 import './AdminDashboard.css';
 
-type SectionKey = 'overview' | 'support' | 'applications' | 'inventory' | 'payments' | 'orders' | 'codes';
+type SectionKey = 'overview' | 'support' | 'applications' | 'inventory' | 'payments' | 'orders' | 'codes' | 'users';
 type DepositDecisionStatus = 'approved' | 'rejected';
 const DEPOSIT_HISTORY_PAGE_SIZE = 25;
 
@@ -47,6 +54,7 @@ const navItems: Array<{ id: SectionKey; label: string; icon: typeof Inbox }> = [
   { id: 'payments', label: 'Payments', icon: CircleDollarSign },
   { id: 'orders', label: 'Card orders', icon: ClipboardList },
   { id: 'codes', label: 'Redeem codes', icon: Ticket },
+  { id: 'users', label: 'User accounts', icon: UserRound },
 ];
 
 const money = (amount: number) => `$${Number(amount || 0).toFixed(2)}`;
@@ -78,8 +86,17 @@ export function AdminDashboard() {
   const queryClient = useQueryClient();
   const dataQuery = useGetAdminData();
   const action = usePerformAdminAction();
+  const adjustmentAction = useCreateAdminUserAdjustment();
+  const grantAdminAction = useGrantAdminUserRole();
   const [section, setSection] = useState<SectionKey>('overview');
   const [search, setSearch] = useState('');
+  const [userSearchDraft, setUserSearchDraft] = useState('');
+  const [userSearch, setUserSearch] = useState('');
+  const [userPage, setUserPage] = useState(1);
+  const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
+  const [adjustmentDirection, setAdjustmentDirection] = useState<'credit' | 'debit'>('credit');
+  const [adjustmentAmount, setAdjustmentAmount] = useState('');
+  const [adjustmentReason, setAdjustmentReason] = useState('');
   const [selectedTicket, setSelectedTicket] = useState<AdminTicket | null>(null);
   const [reply, setReply] = useState('');
   const [toast, setToast] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
@@ -101,6 +118,10 @@ export function AdminDashboard() {
   const [codeCount, setCodeCount] = useState('1');
   const [codeExpiry, setCodeExpiry] = useState('');
 
+  const userParams = useMemo(
+    () => ({ page: userPage, pageSize: 10, ...(userSearch ? { query: userSearch } : {}) }),
+    [userPage, userSearch],
+  );
   const ticketId = selectedTicket?.id ?? 0;
   const ticketQuery = useGetAdminTicket(ticketId, {
     query: { enabled: Boolean(selectedTicket), queryKey: getGetAdminTicketQueryKey(ticketId) },
@@ -113,6 +134,15 @@ export function AdminDashboard() {
     },
     { query: { enabled: section === 'payments' } },
   );
+  const usersQuery = useGetAdminUsers(userParams, {
+    query: { enabled: section === 'users', queryKey: getGetAdminUsersQueryKey(userParams) },
+  });
+  const selectedUserQuery = useGetAdminUser(selectedUserId ?? '', {
+    query: {
+      enabled: Boolean(selectedUserId) && section === 'users',
+      queryKey: getGetAdminUserQueryKey(selectedUserId ?? ''),
+    },
+  });
   const data = dataQuery.data;
   const serialLines = useMemo(() => serialText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean), [serialText]);
   const duplicateCount = useMemo(() => {
@@ -198,6 +228,50 @@ export function AdminDashboard() {
     }
     const done = await runAction({ action: 'create_redeem_codes', amountUsd, count, ...(expiresInDays ? { expiresInDays } : {}) });
     if (done) { setCodeAmount(''); setCodeCount('1'); setCodeExpiry(''); }
+  };
+  const submitUserAdjustment = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const amountUsd = Number(adjustmentAmount);
+    if (!selectedUserId || !adjustmentReason.trim() || !Number.isFinite(amountUsd) || amountUsd <= 0) {
+      setToast({ tone: 'error', text: 'Enter a positive amount and a reason for the balance adjustment.' });
+      return;
+    }
+    setToast(null);
+    try {
+      const result = await adjustmentAction.mutateAsync({
+        userId: selectedUserId,
+        data: {
+          direction: adjustmentDirection,
+          amountUsd,
+          reason: adjustmentReason.trim(),
+        },
+      });
+      if (!result.ok) throw new Error(result.message || 'The adjustment was not accepted.');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getGetAdminUserQueryKey(selectedUserId) }),
+        queryClient.invalidateQueries({ queryKey: getGetAdminUsersQueryKey() }),
+      ]);
+      setToast({ tone: 'success', text: result.message });
+      setAdjustmentAmount('');
+      setAdjustmentReason('');
+    } catch (error) {
+      setToast({ tone: 'error', text: errorMessage(error) });
+    }
+  };
+  const grantAdmin = async () => {
+    if (!selectedUserId) return;
+    setToast(null);
+    try {
+      const result = await grantAdminAction.mutateAsync({ userId: selectedUserId });
+      if (!result.ok) throw new Error(result.message || 'Admin access was not granted.');
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getGetAdminUserQueryKey(selectedUserId) }),
+        queryClient.invalidateQueries({ queryKey: getGetAdminUsersQueryKey() }),
+      ]);
+      setToast({ tone: 'success', text: result.message });
+    } catch (error) {
+      setToast({ tone: 'error', text: errorMessage(error) });
+    }
   };
 
   if (dataQuery.isLoading) return <div className="loofy-admin"><div className="loofy-admin-loading"><div className="loofy-heading-skeleton" /><div className="loofy-metrics-skeleton">{[0, 1, 2, 3].map((i) => <div key={i} />)}</div><SkeletonRows /></div></div>;
@@ -313,7 +387,7 @@ export function AdminDashboard() {
     </header>
     {toast && <div className={`loofy-toast ${toast.tone}`} role={toast.tone === 'error' ? 'alert' : 'status'}><span>{toast.tone === 'error' ? <AlertCircle size={16} /> : <CheckCircle2 size={16} />}</span><p>{toast.text}</p><button type="button" onClick={() => setToast(null)} aria-label="Dismiss notice"><X size={15} /></button></div>}
     <div className="loofy-admin-layout">
-      <nav className="loofy-admin-nav" aria-label="Admin sections">{navItems.map(({ id, label, icon: Icon }) => <button type="button" key={id} className={`loofy-nav-item ${section === id ? 'active' : ''}`} onClick={() => { setSection(id); setSearch(''); }} data-testid={`admin-nav-${id}`}><Icon size={16} /><span>{label}</span>{id === 'support' && data.stats.openTickets > 0 && <b>{data.stats.openTickets}</b>}</button>)}
+        <nav className="loofy-admin-nav" aria-label="Admin sections">{navItems.map(({ id, label, icon: Icon }) => <button type="button" key={id} className={`loofy-nav-item ${section === id ? 'active' : ''}`} onClick={() => { setSection(id); setSearch(''); }} data-testid={`admin-nav-${id}`}><Icon size={16} /><span>{label}</span>{id === 'support' && data.stats.openTickets > 0 && <b>{data.stats.openTickets}</b>}</button>)}
         <div className="loofy-nav-foot"><span className="loofy-nav-foot-icon"><Settings2 size={15} /></span><span><strong>Staff workspace</strong><small>Changes apply immediately</small></span></div>
       </nav>
       <main className="loofy-admin-main">
@@ -364,10 +438,51 @@ export function AdminDashboard() {
                  </div></td>
                </tr>)}</tbody>
              </table></div> : <EmptyState title="No pending requests" detail="New manual deposit requests will appear here for review." />}
-           </section>
-            {renderDepositHistory()}
+             </section>
+           {renderDepositHistory()}
          </div>}
         {section === 'orders' && <section className="loofy-panel"><PanelTitle eyebrow="Commerce" title="Card orders" detail="Review fulfilled and in-progress orders, amounts, and customer references." count={`${visibleOrders.length} orders`} /><div className="loofy-toolbar"><label className="loofy-search"><Search size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search order, customer, or card" aria-label="Search orders" data-testid="search-orders" /></label></div>{visibleOrders.length ? <div className="loofy-table-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Card</th><th>Qty</th><th>Total</th><th>Status</th><th>Placed</th></tr></thead><tbody>{visibleOrders.map((order) => <tr key={order.id} data-testid={`row-order-${order.id}`}><td className="loofy-mono">{order.orderCode}<small>#{order.id}</small></td><td className="loofy-mono">{order.userId}</td><td><strong>{order.cardName}</strong><small>{order.brand} · {order.sku}</small></td><td>{order.quantity}</td><td className="loofy-amount">{money(order.totalPriceUsd)}</td><td><StatusPill status={order.status} /></td><td className="loofy-subtle">{dateLabel(order.createdAt)}</td></tr>)}</tbody></table></div> : <EmptyState title="No matching orders" detail="Try another order code, customer ID, or card name." />}</section>}
+        {section === 'users' && <div className="loofy-stack loofy-user-desk">
+          <section className="loofy-panel loofy-user-directory">
+            <PanelTitle eyebrow="Identity & access" title="User accounts" detail="Search the Clerk directory, then inspect account facts and audited balance activity." count={`${usersQuery.data?.total ?? 0} accounts`} />
+            <form className="loofy-toolbar loofy-user-search" onSubmit={(event) => { event.preventDefault(); setUserPage(1); setUserSearch(userSearchDraft.trim()); }}>
+              <label className="loofy-search"><Search size={15} /><input value={userSearchDraft} onChange={(event) => setUserSearchDraft(event.target.value)} placeholder="Search name, email, or account ID" aria-label="Search user accounts" data-testid="search-admin-users" /></label>
+              <button type="submit" className="loofy-button loofy-button-primary" data-testid="submit-admin-user-search">Search directory</button>
+            </form>
+            {usersQuery.isLoading ? <SkeletonRows /> : usersQuery.isError ? <div className="loofy-detail-error" role="alert">Could not load user accounts. <button type="button" className="loofy-text-button" onClick={() => void usersQuery.refetch()}>Retry</button></div> : usersQuery.data?.users.length ? <>
+              <div className="loofy-table-wrap"><table><thead><tr><th>Account</th><th>Email</th><th>Created</th><th>Access</th><th /></tr></thead><tbody>{usersQuery.data.users.map((user) => <tr key={user.id} data-testid={`row-admin-user-${user.id}`} className={selectedUserId === user.id ? 'loofy-user-selected' : ''}>
+                <td><strong>{user.name || 'Unnamed account'}</strong><small className="loofy-mono">{user.id}</small></td><td>{user.email || <span className="loofy-subtle">No primary email</span>}</td><td className="loofy-subtle">{dateLabel(user.createdAt)}</td><td><StatusPill status={user.isAdmin ? 'admin' : 'customer'} /></td><td><button type="button" className={`loofy-button loofy-button-small ${selectedUserId === user.id ? 'loofy-user-open' : ''}`} onClick={() => setSelectedUserId(user.id)} data-testid={`open-admin-user-${user.id}`}>{selectedUserId === user.id ? 'Selected' : 'View account'} <ChevronRight size={13} /></button></td>
+              </tr>)}</tbody></table></div>
+              <div className="loofy-user-pagination"><span>Page <strong>{usersQuery.data.page}</strong> of {Math.max(1, usersQuery.data.totalPages)} <i /> {usersQuery.data.total} accounts</span><div><button type="button" className="loofy-button loofy-button-small" onClick={() => setUserPage((page) => Math.max(1, page - 1))} disabled={userPage <= 1 || usersQuery.isFetching} data-testid="admin-users-previous">Previous</button><button type="button" className="loofy-button loofy-button-small" onClick={() => setUserPage((page) => page + 1)} disabled={userPage >= usersQuery.data.totalPages || usersQuery.isFetching} data-testid="admin-users-next">Next</button></div></div>
+            </> : <EmptyState title="No user accounts found" detail={userSearch ? "Try a different name, email, or account ID." : "Accounts will appear here after users register."} />}
+          </section>
+          {selectedUserId && <section className="loofy-panel loofy-user-detail-panel" data-testid="admin-user-detail-panel">
+            {selectedUserQuery.isLoading ? <SkeletonRows /> : selectedUserQuery.isError || !selectedUserQuery.data ? <div className="loofy-detail-error" role="alert">Could not load this account. <button type="button" className="loofy-text-button" onClick={() => void selectedUserQuery.refetch()}>Retry</button></div> : <>
+              <div className="loofy-user-identity">
+                <div className="loofy-user-monogram" aria-hidden="true">{(selectedUserQuery.data.user.name || selectedUserQuery.data.user.email || 'U').trim().slice(0, 1).toUpperCase()}</div>
+                <div className="loofy-panel-heading"><div><span className="loofy-overline">Selected account</span><h2>{selectedUserQuery.data.user.name || 'Unnamed account'}</h2><p>{selectedUserQuery.data.user.email || 'No primary email'} <span className="loofy-user-separator">·</span> <span className="loofy-mono" data-testid="text-admin-user-id">{selectedUserQuery.data.user.id}</span></p></div><StatusPill status={selectedUserQuery.data.user.isAdmin ? 'admin' : 'customer'} /></div>
+                <div className="loofy-user-balance" data-testid="text-admin-user-balance"><span>Available balance</span><strong>{money(selectedUserQuery.data.user.balanceUsd)}</strong></div>
+              </div>
+              <div className="loofy-user-metrics"><div><span>Account created</span><strong>{dateLabel(selectedUserQuery.data.user.createdAt)}</strong></div><div><span>Last sign in</span><strong>{selectedUserQuery.data.user.lastSignInAt ? dateLabel(selectedUserQuery.data.user.lastSignInAt) : 'Never'}</strong></div><div><span>Account ID</span><strong className="loofy-user-id-value">{selectedUserQuery.data.user.id}</strong></div></div>
+              <div className="loofy-user-actions">
+                <form className="loofy-user-adjustment" onSubmit={submitUserAdjustment}>
+                  <div className="loofy-user-action-heading"><span className="loofy-user-action-mark"><CircleDollarSign size={15} /></span><div><h3>Adjust balance</h3><p>Every change is recorded in the audit history.</p></div></div>
+                  <div className="loofy-user-adjustment-fields">
+                    <label>Adjustment type<select value={adjustmentDirection} onChange={(event) => setAdjustmentDirection(event.target.value as 'credit' | 'debit')} data-testid="select-user-adjustment-direction"><option value="credit">Credit balance</option><option value="debit">Debit balance</option></select></label>
+                    <label>Amount (USD)<input type="number" min="0.01" max="100000" step="0.01" required value={adjustmentAmount} onChange={(event) => setAdjustmentAmount(event.target.value)} placeholder="0.00" data-testid="input-user-adjustment-amount" /></label>
+                  </div>
+                  <label>Reason<textarea required maxLength={500} rows={3} value={adjustmentReason} onChange={(event) => setAdjustmentReason(event.target.value)} placeholder="Explain why this adjustment is needed" data-testid="input-user-adjustment-reason" /></label>
+                  <div className="loofy-user-submit-row"><span>Required for audit · up to 500 characters</span><button type="submit" className="loofy-button loofy-button-primary" disabled={adjustmentAction.isPending || !adjustmentReason.trim() || !adjustmentAmount || Number(adjustmentAmount) <= 0} data-testid="submit-user-adjustment">{adjustmentAction.isPending ? <LoaderCircle size={14} className="loofy-spin" /> : <CircleDollarSign size={14} />} Record {adjustmentDirection}</button></div>
+                </form>
+                <div className={`loofy-user-grant ${selectedUserQuery.data.user.isAdmin ? 'is-admin' : ''}`}><div className="loofy-user-action-heading"><span className="loofy-user-action-mark"><ShieldCheck size={15} /></span><div><h3>Administrator access</h3><p>{selectedUserQuery.data.user.isAdmin ? 'This account currently has elevated access.' : 'Grant trusted staff access to the operations desk.'}</p></div></div>{selectedUserQuery.data.user.isAdmin ? <StatusPill status="admin" /> : <button type="button" className="loofy-button loofy-button-danger" disabled={grantAdminAction.isPending} onClick={() => { if (window.confirm(`Grant admin access to ${selectedUserQuery.data.user.email || selectedUserQuery.data.user.id}? This account will gain access to the operations desk.`)) void grantAdmin(); }} data-testid="grant-admin-user">{grantAdminAction.isPending ? <LoaderCircle size={14} className="loofy-spin" /> : <ShieldCheck size={14} />} Grant admin role</button>}</div>
+              </div>
+              <div className="loofy-user-history-grid">
+                <div><h3>Order history <span>{selectedUserQuery.data.orders.length}</span></h3>{selectedUserQuery.data.orders.length ? <div className="loofy-table-wrap"><table><thead><tr><th>Order</th><th>Card</th><th>Qty</th><th>Total</th><th>Status</th><th>Placed</th></tr></thead><tbody>{selectedUserQuery.data.orders.map((order) => <tr key={order.id} data-testid={`row-user-order-${order.id}`}><td className="loofy-mono">{order.orderCode}<small>#{order.id}</small></td><td><strong>{order.cardName}</strong><small>{order.brand} · {order.sku}</small></td><td>{order.quantity}</td><td className="loofy-amount">{money(order.totalPriceUsd)}</td><td><StatusPill status={order.status} /></td><td className="loofy-subtle">{dateLabel(order.createdAt)}</td></tr>)}</tbody></table></div> : <EmptyState title="No card orders" detail="This account has not placed any card orders." />}</div>
+                <div><h3>Balance adjustment history <span>{selectedUserQuery.data.adjustments.length}</span></h3>{selectedUserQuery.data.adjustments.length ? <div className="loofy-adjustment-history">{selectedUserQuery.data.adjustments.map((adjustment) => <article key={adjustment.id} data-testid={`row-user-adjustment-${adjustment.id}`}><div><StatusPill status={adjustment.direction} /><strong className={adjustment.direction === 'credit' ? 'credit' : 'debit'}>{adjustment.direction === 'credit' ? '+' : '−'}{money(adjustment.amountUsd)}</strong><time>{dateLabel(adjustment.createdAt)}</time></div><p>{adjustment.reason}</p><small>Adjustment #{adjustment.id} · By {adjustment.adminUserId} · {money(adjustment.balanceBeforeUsd)} → {money(adjustment.balanceAfterUsd)}</small></article>)}</div> : <EmptyState title="No adjustments recorded" detail="Balance changes will be listed here for audit." />}</div>
+              </div>
+            </>}
+          </section>}
+        </div>}
         {section === 'codes' && <div className="loofy-stack"><section className="loofy-panel"><PanelTitle eyebrow="Stored value" title="Create redeem codes" detail="Codes are generated by the account service and shown in the ledger after creation." count={`${data.stats.unusedRedeemCodes} unused`} /><form className="loofy-code-form" onSubmit={submitCodes}><label>Value per code<input type="number" min="0.01" max="100000" step="0.01" value={codeAmount} onChange={(event) => setCodeAmount(event.target.value)} required placeholder="25.00" data-testid="input-code-amount" /></label><label>Quantity<input type="number" min="1" max="100" step="1" value={codeCount} onChange={(event) => setCodeCount(event.target.value)} required data-testid="input-code-count" /></label><label>Expires in days <span className="loofy-label-note">optional</span><input type="number" min="1" max="3650" step="1" value={codeExpiry} onChange={(event) => setCodeExpiry(event.target.value)} placeholder="No expiry" data-testid="input-code-expiry" /></label><button type="submit" className="loofy-button loofy-button-primary" disabled={action.isPending}><Plus size={14} /> Generate codes</button></form></section>
           <section className="loofy-panel"><PanelTitle eyebrow="Code ledger" title="Redeem code history" detail="Unused and redeemed codes remain visible for audit. Revoking deletes a code." count={`${data.redeemCodes.length} codes`} />{data.redeemCodes.length ? <div className="loofy-table-wrap"><table><thead><tr><th>Code</th><th>Value</th><th>Redeemed by</th><th>Expires</th><th>Created</th><th /></tr></thead><tbody>{data.redeemCodes.map((code) => <tr key={code.id} data-testid={`row-redeem-code-${code.id}`}><td className="loofy-code-value">{code.code}</td><td className="loofy-amount">{money(code.amountUsd)}</td><td className="loofy-mono">{code.redeemedBy || <span className="loofy-subtle">Unused</span>}</td><td className="loofy-subtle">{code.expiresAt ? dateLabel(code.expiresAt) : 'No expiry'}</td><td className="loofy-subtle">{dateLabel(code.createdAt)}</td><td><button type="button" className="loofy-icon-button danger" title="Revoke code" aria-label={`Revoke code ${code.code}`} disabled={action.isPending} onClick={() => { if (window.confirm(`Revoke redeem code ${code.code}? This permanently deletes it.`)) void runAction({ action: 'delete_redeem_code', id: code.id }); }} data-testid={`revoke-code-${code.id}`}><X size={14} /></button></td></tr>)}</tbody></table></div> : <EmptyState title="No redeem codes" detail="Generate the first batch using the form above." />}</section></div>}
       </main>

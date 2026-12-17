@@ -4,16 +4,13 @@ import { getAuth } from "@clerk/express";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import {
   db,
-  depositsTable,
   giftCardOrdersTable,
   giftCardsTable,
-  manualDepositRequestsTable,
-  redeemCodesTable,
-  referralRewardsTable,
   type GiftCard,
   type GiftCardOrder,
 } from "@workspace/db";
 import { cardsCopy } from "../lib/cards-copy";
+import { getAccountBalance } from "../lib/account-balance";
 
 const router: IRouter = Router();
 
@@ -539,67 +536,6 @@ function serializeOrder(row: GiftCardOrder) {
   };
 }
 
-async function computeUserAvailableBalance(userId: string): Promise<number> {
-  const [cryptoRows, manualRows, redeemedRows, referralRewardRows, orderRows] =
-    await Promise.all([
-      db.select().from(depositsTable).where(eq(depositsTable.userId, userId)),
-      db
-        .select()
-        .from(manualDepositRequestsTable)
-        .where(eq(manualDepositRequestsTable.userId, userId)),
-      db
-        .select()
-        .from(redeemCodesTable)
-        .where(eq(redeemCodesTable.redeemedBy, userId)),
-      db
-        .select()
-        .from(referralRewardsTable)
-        .where(eq(referralRewardsTable.referrerUserId, userId)),
-      db
-        .select()
-        .from(giftCardOrdersTable)
-        .where(
-          and(
-            eq(giftCardOrdersTable.userId, userId),
-            eq(giftCardOrdersTable.status, "completed"),
-          ),
-        ),
-    ]);
-
-  let paidAmountUsd = 0;
-  for (const row of cryptoRows) {
-    if (row.status === "finished" || row.status === "confirmed") {
-      paidAmountUsd += Number(row.priceAmount);
-    }
-  }
-  for (const row of manualRows) {
-    if (row.status === "completed") {
-      paidAmountUsd += Number(row.amountUsd);
-    }
-  }
-  const redeemedAmountUsd = redeemedRows.reduce(
-    (sum, r) => sum + Number(r.amountUsd),
-    0,
-  );
-  const referralRewardsUsd = referralRewardRows.reduce(
-    (sum, r) => sum + Number(r.rewardAmountUsd),
-    0,
-  );
-  const spentAmountUsd = orderRows.reduce(
-    (sum, r) => sum + Number(r.totalPriceUsd),
-    0,
-  );
-
-  return (
-    Math.round(
-      Math.max(
-        0,
-        paidAmountUsd + redeemedAmountUsd + referralRewardsUsd - spentAmountUsd,
-      ) * 100,
-    ) / 100
-  );
-}
-
 router.get("/gift-cards", async (req, res): Promise<void> => {
   const { userId } = getAuth(req);
   if (!userId) {
@@ -730,6 +666,7 @@ router.post("/gift-cards/purchase", async (req, res): Promise<void> => {
   }
 
   const cardIds = Array.from(normalized.keys());
+  let grandTotalUsd = 0;
 
   try {
     await ensureGiftCardsSeeded();
@@ -746,7 +683,6 @@ router.post("/gift-cards/purchase", async (req, res): Promise<void> => {
       return;
     }
 
-    let grandTotalUsd = 0;
     for (const card of cards) {
       const qty = normalized.get(card.id) ?? 0;
       if (card.stock < qty) {
@@ -759,17 +695,12 @@ router.post("/gift-cards/purchase", async (req, res): Promise<void> => {
     }
     grandTotalUsd = Math.round(grandTotalUsd * 100) / 100;
 
-    const availableBalanceUsd = await computeUserAvailableBalance(userId);
-    if (availableBalanceUsd < grandTotalUsd) {
-      res.status(402).json({
-        error: `Insufficient balance. Need $${grandTotalUsd.toFixed(2)}, available $${availableBalanceUsd.toFixed(2)}.`,
-        requiredUsd: grandTotalUsd,
-        availableBalanceUsd,
-      });
-      return;
-    }
-
     const createdOrders = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`account-balance:${userId}`}, 0))`);
+      const availableBalanceUsd = await getAccountBalance(userId, tx);
+      if (availableBalanceUsd < grandTotalUsd) {
+        throw new Error(`INSUFFICIENT_BALANCE:${availableBalanceUsd.toFixed(2)}`);
+      }
       const insertedRows: GiftCardOrder[] = [];
       for (const card of cards) {
         const qty = normalized.get(card.id) ?? 1;
@@ -813,7 +744,7 @@ router.post("/gift-cards/purchase", async (req, res): Promise<void> => {
       return insertedRows;
     });
 
-    const newBalanceUsd = await computeUserAvailableBalance(userId);
+    const newBalanceUsd = await getAccountBalance(userId);
 
     res.status(201).json({
       orders: createdOrders.map(serializeOrder),
@@ -821,6 +752,15 @@ router.post("/gift-cards/purchase", async (req, res): Promise<void> => {
       balanceUsd: newBalanceUsd,
     });
   } catch (err) {
+    if (err instanceof Error && err.message.startsWith("INSUFFICIENT_BALANCE:")) {
+      const availableBalanceUsd = Number(err.message.slice("INSUFFICIENT_BALANCE:".length));
+      res.status(402).json({
+        error: `Insufficient balance. Need $${grandTotalUsd.toFixed(2)}, available $${availableBalanceUsd.toFixed(2)}.`,
+        requiredUsd: grandTotalUsd,
+        availableBalanceUsd,
+      });
+      return;
+    }
     if (err instanceof Error && err.message.startsWith("OUT_OF_STOCK:")) {
       res.status(409).json({
         error: `${cardsCopy(err.message.slice("OUT_OF_STOCK:".length))} just went out of stock.`,

@@ -145,50 +145,153 @@ paths:
         - name: status
           in: query
           required: true
-          schema:
-            type: string
-            enum: [approved, rejected]
+          schema: { type: string, enum: [approved, rejected] }
         - name: limit
           in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 1
-            maximum: 100
-            default: 50
+          schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
         - name: offset
           in: query
-          required: false
-          schema:
-            type: integer
-            minimum: 0
-            maximum: 1000000
-            default: 0
+          schema: { type: integer, minimum: 0, maximum: 1000000, default: 0 }
       responses:
         "200":
-          description: A page of decided requests and the total matching count
+          description: A page of decided requests and total matching count
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/AdminManualDepositHistoryResponse"
+              schema: { $ref: "#/components/schemas/AdminManualDepositHistoryResponse" }
         "400":
           description: Invalid history filters
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
+              schema: { $ref: "#/components/schemas/ApiError" }
         "401":
           description: Authentication required
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
+              schema: { $ref: "#/components/schemas/ApiError" }
         "403":
           description: Admin role required
           content:
             application/json:
-              schema:
-                $ref: "#/components/schemas/ApiError"
+              schema: { $ref: "#/components/schemas/ApiError" }
+  /admin/users:
+    get:
+      operationId: getAdminUsers
+      tags: [admin]
+      summary: Search and page through user accounts
+      parameters:
+        - name: page
+          in: query
+          schema: { type: integer, minimum: 1, default: 1 }
+        - name: pageSize
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 50, default: 25 }
+        - name: query
+          in: query
+          schema: { type: string, maxLength: 100 }
+      responses:
+        "200":
+          description: User directory page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminUserDirectory" }
+        "400":
+          description: Invalid page or search query
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiError" }
+        "403":
+          description: Admin role required
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiError" }
+  /admin/users/{userId}:
+    get:
+      operationId: getAdminUser
+      tags: [admin]
+      summary: Load a user's account, orders, and adjustment history
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "200":
+          description: User account details
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminUserDetail" }
+        "403":
+          description: Admin role required
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiError" }
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiError" }
+  /admin/users/{userId}/adjustments:
+    post:
+      operationId: createAdminUserAdjustment
+      tags: [admin]
+      summary: Record a reasoned account balance adjustment
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AdminUserAdjustmentInput" }
+      responses:
+        "201":
+          description: Adjustment recorded
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminUserAdjustmentResult" }
+        "400":
+          description: Invalid amount, direction, or reason
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiError" }
+        "403":
+          description: Admin role required
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiError" }
+        "409":
+          description: Debit exceeds available balance
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiError" }
+  /admin/users/{userId}/grant-admin:
+    post:
+      operationId: grantAdminUserRole
+      tags: [admin]
+      summary: Grant a user the admin role
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 128 }
+      responses:
+        "200":
+          description: Admin role granted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminActionResult" }
+        "403":
+          description: Admin role required
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiError" }
+        "404":
+          description: User not found
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiError" }
   /admin/tickets/{ticketId}:
     get:
       operationId: getAdminTicket
@@ -540,3 +643,80 @@ components:
         message: { type: string }
         createdCodes: { type: array, items: { $ref: "#/components/schemas/AdminRedeemCode" } }
       required: [ok, message]
+    AdminUserSummary:
+      type: object
+      properties:
+        id: { type: string }
+        name: { type: string }
+        email: { type: string }
+        createdAt: { type: string, format: date-time }
+        isAdmin: { type: boolean }
+      required: [id, name, email, createdAt, isAdmin]
+    AdminUserDirectory:
+      type: object
+      properties:
+        users:
+          type: array
+          items: { $ref: "#/components/schemas/AdminUserSummary" }
+        page: { type: integer }
+        pageSize: { type: integer }
+        total: { type: integer }
+        totalPages: { type: integer }
+      required: [users, page, pageSize, total, totalPages]
+    AdminUserDetail:
+      type: object
+      properties:
+        user:
+          allOf:
+            - $ref: "#/components/schemas/AdminUserSummary"
+            - type: object
+              properties:
+                lastSignInAt: { type: ["string", "null"], format: date-time }
+                balanceUsd: { type: number }
+              required: [lastSignInAt, balanceUsd]
+        orders:
+          type: array
+          items: { $ref: "#/components/schemas/AdminUserOrder" }
+        adjustments:
+          type: array
+          items: { $ref: "#/components/schemas/AdminUserAdjustment" }
+      required: [user, orders, adjustments]
+    AdminUserOrder:
+      type: object
+      properties:
+        id: { type: integer }
+        orderCode: { type: string }
+        cardName: { type: string }
+        sku: { type: string }
+        brand: { type: string }
+        quantity: { type: integer }
+        totalPriceUsd: { type: number }
+        status: { type: string }
+        createdAt: { type: string, format: date-time }
+      required: [id, orderCode, cardName, sku, brand, quantity, totalPriceUsd, status, createdAt]
+    AdminUserAdjustment:
+      type: object
+      properties:
+        id: { type: integer }
+        adminUserId: { type: string }
+        direction: { type: string, enum: [credit, debit] }
+        amountUsd: { type: number }
+        reason: { type: string }
+        balanceBeforeUsd: { type: number }
+        balanceAfterUsd: { type: number }
+        createdAt: { type: string, format: date-time }
+      required: [id, adminUserId, direction, amountUsd, reason, balanceBeforeUsd, balanceAfterUsd, createdAt]
+    AdminUserAdjustmentInput:
+      type: object
+      properties:
+        direction: { type: string, enum: [credit, debit] }
+        amountUsd: { type: number, exclusiveMinimum: 0, maximum: 100000, multipleOf: 0.01 }
+        reason: { type: string, minLength: 1, maxLength: 500 }
+      required: [direction, amountUsd, reason]
+    AdminUserAdjustmentResult:
+      type: object
+      properties:
+        ok: { type: boolean }
+        message: { type: string }
+        balanceUsd: { type: number }
+      required: [ok, message, balanceUsd]

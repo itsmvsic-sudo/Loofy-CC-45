@@ -10,6 +10,7 @@ import {
 import {
   cardBasesTable,
   cardInventoryTable,
+  balanceAdjustmentsTable,
   db,
   giftCardOrdersTable,
   manualDepositRequestsTable,
@@ -19,6 +20,7 @@ import {
   supportTicketsTable,
   roleApplicationsTable,
 } from "@workspace/db";
+import { getAccountBalance } from "../lib/account-balance";
 
 const router: IRouter = Router();
 const MAX_BULK_CARDS = 1000;
@@ -78,6 +80,184 @@ router.use("/admin", async (req, res, next): Promise<void> => {
   } catch (err) {
     req.log.error({ err, userId }, "Could not verify admin role");
     res.status(503).json({ error: "Could not verify admin access right now." });
+  }
+});
+
+router.get("/admin/users", async (req, res): Promise<void> => {
+  const rawPage = typeof req.query.page === "string" ? Number(req.query.page) : 1;
+  const rawPageSize = typeof req.query.pageSize === "string" ? Number(req.query.pageSize) : 25;
+  const query = typeof req.query.query === "string" ? req.query.query.trim() : "";
+  if (!Number.isInteger(rawPage) || rawPage < 1 || !Number.isInteger(rawPageSize) || rawPageSize < 1 || rawPageSize > 50 || query.length > 100) {
+    adminError(res, 400, "Provide a valid page, page size from 1 to 50, and search under 100 characters.");
+    return;
+  }
+
+  try {
+    const result = await clerkClient.users.getUserList({
+      limit: rawPageSize,
+      offset: (rawPage - 1) * rawPageSize,
+      ...(query ? { query } : {}),
+      orderBy: "-created_at",
+    });
+    res.set("Cache-Control", "private, no-store, max-age=0");
+    res.json({
+      users: result.data.map((user) => ({
+        id: user.id,
+        name: [user.firstName, user.lastName].filter(Boolean).join(" ") || "Unnamed user",
+        email: user.primaryEmailAddress?.emailAddress ?? "",
+        createdAt: new Date(user.createdAt).toISOString(),
+        isAdmin: (user.publicMetadata as Record<string, unknown>).role === "admin" ||
+          (user.publicMetadata as Record<string, unknown>).admin === true,
+      })),
+      page: rawPage,
+      pageSize: rawPageSize,
+      total: result.totalCount,
+      totalPages: Math.ceil(result.totalCount / rawPageSize),
+    });
+  } catch (err) {
+    req.log.error({ err }, "Failed to list admin users");
+    res.status(503).json({ error: "Could not load users right now." });
+  }
+});
+
+router.get("/admin/users/:userId", async (req, res): Promise<void> => {
+  const userId = Array.isArray(req.params.userId) ? req.params.userId[0] : req.params.userId;
+  if (!userId || userId.length > 128) {
+    adminError(res, 400, "Invalid user ID.");
+    return;
+  }
+  try {
+    const [user, orders, adjustments] = await Promise.all([
+      clerkClient.users.getUser(userId),
+      db.select().from(giftCardOrdersTable)
+        .where(eq(giftCardOrdersTable.userId, userId))
+        .orderBy(desc(giftCardOrdersTable.createdAt))
+        .limit(100),
+      db.select().from(balanceAdjustmentsTable)
+        .where(eq(balanceAdjustmentsTable.userId, userId))
+        .orderBy(desc(balanceAdjustmentsTable.createdAt))
+        .limit(50),
+    ]);
+    const metadata = user.publicMetadata as Record<string, unknown>;
+    const balanceUsd = await getAccountBalance(userId);
+    res.set("Cache-Control", "private, no-store, max-age=0");
+    res.json({
+      user: {
+        id: user.id,
+        name: [user.firstName, user.lastName].filter(Boolean).join(" ") || "Unnamed user",
+        email: user.primaryEmailAddress?.emailAddress ?? "",
+        createdAt: new Date(user.createdAt).toISOString(),
+        lastSignInAt: user.lastSignInAt ? new Date(user.lastSignInAt).toISOString() : null,
+        isAdmin: metadata.role === "admin" || metadata.admin === true,
+        balanceUsd,
+      },
+      orders: orders.map((order) => ({
+        id: order.id,
+        orderCode: order.orderCode,
+        cardName: cardsCopy(order.cardName),
+        sku: order.sku,
+        brand: order.brand,
+        quantity: order.quantity,
+        totalPriceUsd: Number(order.totalPriceUsd),
+        status: order.status,
+        createdAt: order.createdAt.toISOString(),
+      })),
+      adjustments: adjustments.map((adjustment) => ({
+        id: adjustment.id,
+        adminUserId: adjustment.adminUserId,
+        direction: adjustment.direction,
+        amountUsd: Number(adjustment.amountUsd),
+        reason: adjustment.reason,
+        balanceBeforeUsd: Number(adjustment.balanceBeforeUsd),
+        balanceAfterUsd: Number(adjustment.balanceAfterUsd),
+        createdAt: adjustment.createdAt.toISOString(),
+      })),
+    });
+  } catch (err) {
+    if (typeof err === "object" && err !== null && "status" in err && err.status === 404) {
+      adminError(res, 404, "User not found.");
+      return;
+    }
+    req.log.error({ err, userId }, "Failed to load admin user details");
+    res.status(503).json({ error: "Could not load this user's account right now." });
+  }
+});
+
+router.post("/admin/users/:userId/adjustments", async (req, res): Promise<void> => {
+  const userId = Array.isArray(req.params.userId) ? req.params.userId[0] : req.params.userId;
+  const body = (req.body ?? {}) as { direction?: unknown; amountUsd?: unknown; reason?: unknown };
+  const direction = asText(body.direction);
+  const rawAmountUsd = body.amountUsd;
+  const amountUsd = typeof rawAmountUsd === "number" &&
+    Number.isFinite(rawAmountUsd) &&
+    rawAmountUsd > 0 &&
+    rawAmountUsd <= 100000 &&
+    Math.abs(rawAmountUsd * 100 - Math.round(rawAmountUsd * 100)) < 0.0000001
+    ? Math.round(rawAmountUsd * 100) / 100
+    : null;
+  const reason = asText(body.reason);
+  const adminUserId = getAuth(req).userId;
+  if (!userId || userId.length > 128 || !adminUserId ||
+      !["credit", "debit"].includes(direction) || amountUsd === null ||
+      !reason || reason.length > 500) {
+    adminError(res, 400, "Choose a credit or debit, enter a positive amount up to $100,000, and provide a reason under 500 characters.");
+    return;
+  }
+
+  try {
+    const adjustment = await db.transaction(async (tx) => {
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`account-balance:${userId}`}, 0))`);
+      const before = await getAccountBalance(userId, tx);
+      if (direction === "debit" && amountUsd > before) return null;
+      const after = Math.round((before + (direction === "credit" ? amountUsd : -amountUsd)) * 100) / 100;
+      const [row] = await tx.insert(balanceAdjustmentsTable).values({
+        userId,
+        adminUserId,
+        direction,
+        amountUsd: amountUsd.toFixed(2),
+        reason,
+        balanceBeforeUsd: before.toFixed(2),
+        balanceAfterUsd: after.toFixed(2),
+      }).returning();
+      return { row, balanceUsd: after };
+    });
+    if (!adjustment) {
+      adminError(res, 409, "This debit exceeds the user's available balance.");
+      return;
+    }
+    res.status(201).json({
+      ok: true,
+      message: `${direction === "credit" ? "Credit" : "Debit"} recorded.`,
+      balanceUsd: adjustment.balanceUsd,
+    });
+  } catch (err) {
+    req.log.error({ err, userId }, "Failed to adjust user balance");
+    res.status(500).json({ error: "Could not record the balance adjustment." });
+  }
+});
+
+router.post("/admin/users/:userId/grant-admin", async (req, res): Promise<void> => {
+  const userId = Array.isArray(req.params.userId) ? req.params.userId[0] : req.params.userId;
+  if (!userId || userId.length > 128) {
+    adminError(res, 400, "Invalid user ID.");
+    return;
+  }
+  try {
+    const user = await clerkClient.users.getUser(userId);
+    const publicMetadata = user.publicMetadata as Record<string, unknown>;
+    if (publicMetadata.role !== "admin") {
+      await clerkClient.users.updateUserMetadata(userId, {
+        publicMetadata: { ...publicMetadata, role: "admin" },
+      });
+    }
+    res.json({ ok: true, message: "Admin access granted." });
+  } catch (err) {
+    if (typeof err === "object" && err !== null && "status" in err && err.status === 404) {
+      adminError(res, 404, "User not found.");
+      return;
+    }
+    req.log.error({ err, userId }, "Failed to grant admin access");
+    res.status(503).json({ error: "Could not grant admin access right now." });
   }
 });
 

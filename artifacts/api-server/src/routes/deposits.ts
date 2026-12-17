@@ -7,9 +7,11 @@ import {
   depositsTable,
   manualDepositRequestsTable,
   redeemCodesTable,
+  referralRewardsTable,
   type Deposit,
   type ManualDepositRequest,
 } from "@workspace/db";
+import { creditReferralRewardIfEligible } from "./referrals";
 
 const router: IRouter = Router();
 
@@ -327,10 +329,11 @@ router.get("/account/summary", async (req, res): Promise<void> => {
         ),
       );
 
-    const [cryptoRows, manualRows, redeemedRows] = await Promise.all([
+    const [cryptoRows, manualRows, redeemedRows, referralRewardRows] = await Promise.all([
       db.select().from(depositsTable).where(eq(depositsTable.userId, userId)),
       db.select().from(manualDepositRequestsTable).where(eq(manualDepositRequestsTable.userId, userId)),
       db.select().from(redeemCodesTable).where(eq(redeemCodesTable.redeemedBy, userId)),
+      db.select().from(referralRewardsTable).where(eq(referralRewardsTable.referrerUserId, userId)),
     ]);
 
     const paidAmounts: number[] = [];
@@ -359,7 +362,8 @@ router.get("/account/summary", async (req, res): Promise<void> => {
 
     const paidAmountUsd = paidAmounts.reduce((sum, v) => sum + v, 0);
     const redeemedAmountUsd = redeemedRows.reduce((sum, r) => sum + Number(r.amountUsd), 0);
-    const balanceUsd = Math.round((paidAmountUsd + redeemedAmountUsd) * 100) / 100;
+    const referralRewardsUsd = referralRewardRows.reduce((sum, r) => sum + Number(r.rewardAmountUsd), 0);
+    const balanceUsd = Math.round((paidAmountUsd + redeemedAmountUsd + referralRewardsUsd) * 100) / 100;
     const paidCount = paidAmounts.length;
     const totalCount = cryptoRows.length + manualRows.length;
     const averagePaidUsd = paidCount > 0 ? Math.round((paidAmountUsd / paidCount) * 100) / 100 : 0;
@@ -378,6 +382,7 @@ router.get("/account/summary", async (req, res): Promise<void> => {
         largestPaidUsd: Math.round(largestPaidUsd * 100) / 100,
       },
       redeemedAmountUsd: Math.round(redeemedAmountUsd * 100) / 100,
+      referralRewardsUsd: Math.round(referralRewardsUsd * 100) / 100,
     });
   } catch (err) {
     req.log.error({ err }, "Failed to load account summary");
@@ -726,6 +731,13 @@ router.get("/deposits/:paymentId", async (req, res): Promise<void> => {
             })
             .where(eq(depositsTable.id, existing.id))
             .returning();
+          if (nextStatus === "finished" || nextStatus === "confirmed") {
+            await creditReferralRewardIfEligible(
+              updated.userId,
+              `crypto:${updated.paymentId}`,
+              Number(updated.priceAmount),
+            );
+          }
           res.json({ deposit: serializeDeposit(updated) });
           return;
         }
@@ -766,7 +778,7 @@ router.post("/deposits/ipn", async (req, res): Promise<void> => {
   }
 
   try {
-    await db
+    const [updated] = await db
       .update(depositsTable)
       .set({
         status: payload.payment_status,
@@ -776,7 +788,19 @@ router.post("/deposits/ipn", async (req, res): Promise<void> => {
             : undefined,
         updatedAt: new Date(),
       })
-      .where(eq(depositsTable.paymentId, String(payload.payment_id)));
+      .where(eq(depositsTable.paymentId, String(payload.payment_id)))
+      .returning();
+
+    if (
+      updated &&
+      (payload.payment_status === "finished" || payload.payment_status === "confirmed")
+    ) {
+      await creditReferralRewardIfEligible(
+        updated.userId,
+        `crypto:${updated.paymentId}`,
+        Number(updated.priceAmount),
+      );
+    }
 
     res.json({ ok: true });
   } catch (err) {

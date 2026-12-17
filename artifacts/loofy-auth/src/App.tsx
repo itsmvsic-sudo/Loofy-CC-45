@@ -57,6 +57,7 @@ import { TelegramJoinPrompt } from '@/components/account/TelegramJoinPrompt';
 import { ReferralPage } from '@/components/account/ReferralPage';
 import { DepositPage } from '@/components/account/DepositPage';
 import { RedeemCodePage } from '@/components/account/RedeemCodePage';
+import { LeaderboardPage } from '@/components/account/LeaderboardPage';
 
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -231,6 +232,7 @@ function AccountPage() {
   const isReferralPage = accountPath === '/account/referral';
   const isDepositPage = accountPath === '/account/deposit';
   const isRedeemPage = accountPath === '/account/redeem';
+  const isLeaderboardPage = accountPath === '/account/leaderboard';
   const [balanceUsd, setBalanceUsd] = useState<number | null>(null);
   const [depositStats, setDepositStats] = useState<DepositStats | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -260,6 +262,41 @@ function AccountPage() {
     if (!isLoaded || !user?.id) return;
     void refreshSummary();
   }, [isLoaded, user?.id, accountPath, refreshSummary]);
+
+  useEffect(() => {
+    if (!isLoaded || !user?.id) return;
+    let pendingRef: string | null = null;
+    try {
+      pendingRef = window.localStorage.getItem('loofy:pending-ref');
+    } catch {
+      return;
+    }
+    if (!pendingRef) return;
+
+    const claim = async () => {
+      try {
+        const token = await getToken();
+        const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+        if (token) headers.Authorization = `Bearer ${token}`;
+        const res = await fetch(`${import.meta.env.BASE_URL}api/referrals/claim`, {
+          method: 'POST',
+          headers,
+          credentials: 'same-origin',
+          body: JSON.stringify({ code: pendingRef }),
+        });
+        if (res.ok || res.status === 404 || res.status === 400) {
+          try {
+            window.localStorage.removeItem('loofy:pending-ref');
+          } catch {
+            // Ignore storage errors.
+          }
+        }
+      } catch {
+        // Retry on next mount if transient error.
+      }
+    };
+    void claim();
+  }, [isLoaded, user?.id, getToken]);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isLightMode, setIsLightMode] = useState(() => {
@@ -431,14 +468,18 @@ function AccountPage() {
                       ? '/account/deposit'
                       : label === 'Redeem Code'
                         ? '/account/redeem'
-                        : null;
+                        : label === 'Leaderboard'
+                          ? '/account/leaderboard'
+                          : null;
                 const active = isReferralPage
                   ? label === 'Referral'
                   : isDepositPage
                     ? label === 'Deposit'
                     : isRedeemPage
                       ? label === 'Redeem Code'
-                      : label === 'Home' && accountPath === '/account';
+                      : isLeaderboardPage
+                        ? label === 'Leaderboard'
+                        : label === 'Home' && accountPath === '/account';
                 const testId = `nav-item-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 
                 if (href) {
@@ -557,7 +598,7 @@ function AccountPage() {
               {isSidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
             </button>
             <div className="account-crumb" data-testid="text-current-section">
-              Dashboard <span>/</span> {isDepositPage ? 'Deposit' : isReferralPage ? 'Referral' : isRedeemPage ? 'Redeem Code' : 'Home'}
+              Dashboard <span>/</span> {isDepositPage ? 'Deposit' : isReferralPage ? 'Referral' : isRedeemPage ? 'Redeem Code' : isLeaderboardPage ? 'Leaderboard' : 'Home'}
             </div>
           </div>
           <div className="account-topbar-right">
@@ -640,6 +681,8 @@ function AccountPage() {
               <ReferralPage />
             ) : isRedeemPage ? (
               <RedeemCodePage onBalanceUpdated={() => void refreshSummary()} />
+            ) : isLeaderboardPage ? (
+              <LeaderboardPage />
             ) : (
               <HomeDashboard balanceUsd={balanceUsd} depositStats={depositStats} />
             )}
@@ -779,6 +822,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/" component={HomeRedirect} />
             <Route path="/account/deposit" component={AccountRoute} />
             <Route path="/account/redeem" component={AccountRoute} />
+            <Route path="/account/leaderboard" component={AccountRoute} />
             <Route path="/account/referral" component={AccountRoute} />
             <Route path="/account" component={AccountRoute} />
             <Route path="/forgot-password" component={ForgotPasswordShell} />
@@ -798,6 +842,18 @@ function ClerkProviderWithRoutes() {
 }
 
 function App() {
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const ref = params.get('ref')?.trim().toUpperCase();
+    if (ref && /^[A-Z0-9]{4,32}$/.test(ref)) {
+      try {
+        window.localStorage.setItem('loofy:pending-ref', ref);
+      } catch {
+        // Ignore storage errors.
+      }
+    }
+  }, []);
+
   return (
     <WouterRouter base={basePath}>
       <ClerkProviderWithRoutes />

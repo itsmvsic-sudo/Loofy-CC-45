@@ -9,25 +9,19 @@ import {
 const router: IRouter = Router();
 const cookieNamePrefix = "loofy_captcha_";
 const cookiePath = "/api/auth/captcha";
-const codeAlphabet = "23456789ABCDEFGH";
+const codeAlphabet = "0123456789";
 const challengeLifetimeMs = 5 * 60 * 1000;
-const glyphs: Record<string, string[]> = {
-  "2": ["01110", "10001", "00001", "00010", "00100", "01000", "11111"],
-  "3": ["11110", "00001", "00001", "01110", "00001", "00001", "11110"],
-  "4": ["00010", "00110", "01010", "10010", "11111", "00010", "00010"],
-  "5": ["11111", "10000", "10000", "11110", "00001", "00001", "11110"],
-  "6": ["01110", "10000", "10000", "11110", "10001", "10001", "01110"],
-  "7": ["11111", "00001", "00010", "00100", "01000", "01000", "01000"],
-  "8": ["01110", "10001", "10001", "01110", "10001", "10001", "01110"],
-  "9": ["01110", "10001", "10001", "01111", "00001", "00001", "01110"],
-  A: ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
-  B: ["11110", "10001", "10001", "11110", "10001", "10001", "11110"],
-  C: ["01111", "10000", "10000", "10000", "10000", "10000", "01111"],
-  D: ["11110", "10001", "10001", "10001", "10001", "10001", "11110"],
-  E: ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
-  F: ["11111", "10000", "10000", "11110", "10000", "10000", "10000"],
-  G: ["01111", "10000", "10000", "10111", "10001", "10001", "01111"],
-  H: ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
+const digitSegments: Record<string, string[]> = {
+  "0": ["a", "b", "c", "d", "e", "f"],
+  "1": ["b", "c"],
+  "2": ["a", "b", "g", "e", "d"],
+  "3": ["a", "b", "g", "c", "d"],
+  "4": ["f", "g", "b", "c"],
+  "5": ["a", "f", "g", "c", "d"],
+  "6": ["a", "f", "g", "e", "c", "d"],
+  "7": ["a", "b", "c"],
+  "8": ["a", "b", "c", "d", "e", "f", "g"],
+  "9": ["a", "b", "c", "d", "f", "g"],
 };
 
 type CaptchaPayload = {
@@ -100,29 +94,32 @@ function generateCode(): string {
 }
 
 function createGlyphPath(character: string): string {
-  const bitmap = glyphs[character];
-  const pixels: string[] = [];
-  bitmap.forEach((row, y) => {
-    [...row].forEach((pixel, x) => {
-      if (pixel === "1") {
-        const left = x * 4;
-        const top = y * 4;
-        pixels.push(`M${left} ${top}h3.2v3.2H${left}z`);
-      }
-    });
-  });
-  return pixels.join("");
+  const segmentRects: Record<string, [number, number, number, number]> = {
+    a: [5, 2, 15, 4],
+    b: [19, 5, 4, 13],
+    c: [19, 21, 4, 13],
+    d: [5, 34, 15, 4],
+    e: [2, 21, 4, 13],
+    f: [2, 5, 4, 13],
+    g: [5, 18, 15, 4],
+  };
+  return digitSegments[character]
+    .map((segment) => {
+      const [x, y, width, height] = segmentRects[segment];
+      return `<rect x="${x}" y="${y}" width="${width}" height="${height}" rx="1.5"/>`;
+    })
+    .join("");
 }
 
 function renderChallengeSvg(answer: string): string {
   const letters = [...answer].map((character, index) => {
-    const x = 12 + index * 26 + randomInt(-2, 3);
-    const y = 12 + randomInt(-3, 4);
-    const rotation = randomInt(-17, 18);
+    const x = 6 + index * 28;
+    const y = 7 + randomInt(-1, 2);
+    const rotation = randomInt(-2, 3);
     const color = ["#f4d164", "#f0eee7", "#ee7771", "#83e2c2"][randomInt(4)];
-    return `<path d="${createGlyphPath(character)}" fill="${color}" transform="translate(${x} ${y}) rotate(${rotation} 10 14)"/>`;
+    return `<g fill="${color}" transform="translate(${x} ${y}) rotate(${rotation} 12.5 19)">${createGlyphPath(character)}</g>`;
   }).join("");
-  const lines = Array.from({ length: 9 }, () => {
+  const lines = Array.from({ length: 4 }, () => {
     const x1 = randomInt(0, 150);
     const y1 = randomInt(0, 54);
     const x2 = randomInt(0, 150);
@@ -130,7 +127,7 @@ function renderChallengeSvg(answer: string): string {
     const color = ["#39413f", "#353b3d", "#403b35"][randomInt(3)];
     return `<path d="M${x1} ${y1}L${x2} ${y2}" stroke="${color}" stroke-width="1" opacity=".7"/>`;
   }).join("");
-  const dots = Array.from({ length: 30 }, () => {
+  const dots = Array.from({ length: 14 }, () => {
     const x = randomInt(0, 150);
     const y = randomInt(0, 54);
     return `<circle cx="${x}" cy="${y}" r="1" fill="#6c7471" opacity=".45"/>`;

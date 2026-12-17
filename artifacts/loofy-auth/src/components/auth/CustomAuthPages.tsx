@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { createPortal } from 'react-dom';
 import { Eye, EyeOff, RefreshCw, X } from 'lucide-react';
 import { useSignIn, useSignUp } from '@clerk/react';
 import { Link, useLocation } from 'wouter';
@@ -151,13 +152,14 @@ function AuthToast({ message, testId = 'auth-toast' }: { message: string; testId
   }, [message]);
 
   if (!message || !visible) return null;
-  return (
+  return createPortal(
     <div className="auth-toast" role="status" aria-live="polite" data-testid={testId}>
       <span>{message}</span>
       <button aria-label="Dismiss notification" onClick={() => setVisible(false)} type="button">
         <X size={15} />
       </button>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

@@ -276,7 +276,7 @@ export function ApplyRolesPage() {
             Seller
           </h2>
           <p className="rl-role-copy">
-            Stock gift card inventory, earn from sales, and withdraw seller balance. Uses the Seller Panel after approval.
+            Stock card inventory, earn from sales, and withdraw seller balance. Uses the Seller Panel after approval.
           </p>
           <p className="rl-status" data-testid="status-seller">
             <strong>Status:</strong> {formatRoleStatus('seller', sellerStatus)}

@@ -13,6 +13,7 @@ import {
   type GiftCard,
   type GiftCardOrder,
 } from "@workspace/db";
+import { cardsCopy } from "../lib/cards-copy";
 
 const router: IRouter = Router();
 
@@ -488,7 +489,7 @@ function serializeGiftCard(row: GiftCard) {
     city: row.city,
     state: row.state,
     zip: row.zip,
-    name: row.name,
+    name: cardsCopy(row.name),
     brand: row.brand,
     cardType: row.cardType,
     denominationUsd: Number(row.denominationUsd),
@@ -500,7 +501,7 @@ function serializeGiftCard(row: GiftCard) {
     base: row.base,
     stock: row.stock,
     refundable: row.refundable,
-    description: row.description,
+    description: cardsCopy(row.description),
   };
 }
 
@@ -510,7 +511,7 @@ function serializeOrder(row: GiftCardOrder) {
     orderCode: row.orderCode,
     cardId: row.cardId,
     sku: row.sku,
-    cardName: row.cardName,
+    cardName: cardsCopy(row.cardName),
     brand: row.brand,
     denominationUsd: Number(row.denominationUsd),
     unitPriceUsd: Number(row.unitPriceUsd),
@@ -616,7 +617,7 @@ router.get("/gift-cards", async (req, res): Promise<void> => {
     });
   } catch (err) {
     req.log.error({ err }, "Failed to load Vanilla prepaid gift cards");
-    res.status(500).json({ error: "Failed to load gift cards." });
+    res.status(500).json({ error: "Failed to load cards." });
   }
 });
 
@@ -638,8 +639,8 @@ router.get("/gift-cards/orders", async (req, res): Promise<void> => {
     res.set("Cache-Control", "no-store, max-age=0");
     res.json({ orders: rows.map(serializeOrder) });
   } catch (err) {
-    req.log.error({ err }, "Failed to load gift card orders");
-    res.status(500).json({ error: "Failed to load gift card orders." });
+    req.log.error({ err }, "Failed to load card orders");
+    res.status(500).json({ error: "Failed to load card orders." });
   }
 });
 
@@ -655,7 +656,7 @@ router.post("/gift-cards/purchase", async (req, res): Promise<void> => {
   };
 
   if (!Array.isArray(body?.items) || body.items.length === 0) {
-    res.status(400).json({ error: "Select at least one gift card to purchase." });
+    res.status(400).json({ error: "Select at least one card to purchase." });
     return;
   }
 
@@ -669,7 +670,7 @@ router.post("/gift-cards/purchase", async (req, res): Promise<void> => {
     const cardId = Number(item?.cardId);
     const quantity = item?.quantity === undefined ? 1 : Number(item.quantity);
     if (!Number.isInteger(cardId) || cardId <= 0) {
-      res.status(400).json({ error: "Invalid gift card selection." });
+      res.status(400).json({ error: "Invalid card selection." });
       return;
     }
     if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
@@ -692,7 +693,7 @@ router.post("/gift-cards/purchase", async (req, res): Promise<void> => {
       );
 
     if (cards.length !== cardIds.length) {
-      res.status(404).json({ error: "One or more selected gift cards are no longer available." });
+      res.status(404).json({ error: "One or more selected cards are no longer available." });
       return;
     }
 
@@ -701,7 +702,7 @@ router.post("/gift-cards/purchase", async (req, res): Promise<void> => {
       const qty = normalized.get(card.id) ?? 0;
       if (card.stock < qty) {
         res.status(409).json({
-          error: `Insufficient stock for ${card.name} (${card.stock} left).`,
+          error: `Insufficient stock for ${cardsCopy(card.name)} (${card.stock} left).`,
         });
         return;
       }
@@ -773,12 +774,12 @@ router.post("/gift-cards/purchase", async (req, res): Promise<void> => {
   } catch (err) {
     if (err instanceof Error && err.message.startsWith("OUT_OF_STOCK:")) {
       res.status(409).json({
-        error: `${err.message.slice("OUT_OF_STOCK:".length)} just went out of stock.`,
+        error: `${cardsCopy(err.message.slice("OUT_OF_STOCK:".length))} just went out of stock.`,
       });
       return;
     }
-    req.log.error({ err }, "Failed to purchase Vanilla prepaid gift cards");
-    res.status(500).json({ error: "Could not complete gift card purchase." });
+    req.log.error({ err }, "Failed to purchase cards");
+    res.status(500).json({ error: "Could not complete card purchase." });
   }
 });
 

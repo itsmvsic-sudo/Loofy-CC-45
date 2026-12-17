@@ -162,13 +162,13 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
         error?: string;
       };
       if (!res.ok || !Array.isArray(data.cards)) {
-        setLoadError(data.error || 'Could not load Vanilla prepaid gift cards.');
+        setLoadError(data.error || 'Could not load cards.');
         return;
       }
       setCards(data.cards);
       setBases(Array.isArray(data.bases) ? data.bases : []);
     } catch {
-      setLoadError('Network error while loading gift cards.');
+      setLoadError('Network error while loading cards.');
     } finally {
       setIsLoading(false);
     }
@@ -1594,7 +1594,7 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
 
         <div className="gc-meta-right">
           <span data-testid="text-cards-count">
-            Showing {filteredCards.length} of {cards.length} gift cards
+            Showing {filteredCards.length} of {cards.length} cards
           </span>
           <button
             type="button"
@@ -1616,7 +1616,7 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
         </div>
       )}
 
-      <section className="gc-table-card" aria-label="Vanilla prepaid gift cards catalog">
+      <section className="gc-table-card" aria-label="Cards catalog">
         <div className="gc-table-scroll">
           <table className="gc-table" data-testid="table-buy-cards">
             <thead>
@@ -1625,7 +1625,7 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
                   <input
                     type="checkbox"
                     className="gc-checkbox"
-                    aria-label="Select all gift cards"
+                    aria-label="Select all cards"
                     checked={allFilteredSelected}
                     onChange={toggleSelectAll}
                   />
@@ -1648,13 +1648,13 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
                 <tr>
                   <td colSpan={visibleColumnCount} className="gc-empty-state">
                     <Loader2 size={16} className="gc-spin" style={{ display: 'inline', marginRight: 8 }} />
-                    Loading Vanilla prepaid gift cards...
+                    Loading cards...
                   </td>
                 </tr>
               ) : filteredCards.length === 0 ? (
                 <tr>
                   <td colSpan={visibleColumnCount} className="gc-empty-state">
-                    No Vanilla prepaid gift cards match your current search or filters.
+                    No cards match your current search or filters.
                   </td>
                 </tr>
               ) : (
@@ -1867,7 +1867,7 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
           <div className="gc-modal" data-testid="modal-card-checkout">
             <div className="gc-modal-head">
               <h2 className="gc-modal-title" id="gc-checkout-modal-title">
-                {completedOrders ? 'Order Confirmed' : 'Confirm Gift Card Purchase'}
+                {completedOrders ? 'Order Confirmed' : 'Confirm Card Purchase'}
               </h2>
               <button
                 type="button"
@@ -1885,7 +1885,7 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
                 <div className="gc-success-box">
                   <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
                   <div>
-                    <strong>Purchase complete.</strong> Your Vanilla prepaid gift card order has been recorded.
+                    <strong>Purchase complete.</strong> Your card order has been recorded.
                   </div>
                 </div>
                 <div className="gc-order-list">

@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { Router, type IRouter, type Response } from "express";
 import { clerkClient, getAuth } from "@clerk/express";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
+import { cardsCopy } from "../lib/cards-copy";
 import {
   cardBasesTable,
   cardInventoryTable,
@@ -182,7 +183,7 @@ router.get("/admin/data", async (req, res): Promise<void> => {
         id: order.id,
         orderCode: order.orderCode,
         userId: order.userId,
-        cardName: order.cardName,
+        cardName: cardsCopy(order.cardName),
         sku: order.sku,
         brand: order.brand,
         quantity: order.quantity,

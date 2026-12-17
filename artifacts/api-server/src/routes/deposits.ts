@@ -526,7 +526,7 @@ router.post("/deposits", async (req, res): Promise<void> => {
       price_currency: "usd",
       pay_currency: payCurrency,
       order_id: orderId,
-      order_description: "Loofy.cc Gift Card Account Deposit",
+      order_description: "Loofy.cc Cards Account Deposit",
     };
     if (callbackUrl) {
       payload.ipn_callback_url = callbackUrl;

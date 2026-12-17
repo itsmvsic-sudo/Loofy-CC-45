@@ -140,7 +140,7 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
   const [checkoutCards, setCheckoutCards] = useState<GiftCardItem[] | null>(null);
   const [isPurchasing, setIsPurchasing] = useState(false);
   const [purchaseError, setPurchaseError] = useState('');
-  const [completedOrders, setCompletedOrders] = useState<PurchaseOrder[] | null>(null);
+  const [purchaseSuccess, setPurchaseSuccess] = useState('');
 
   const baseMenuRef = useRef<HTMLDivElement>(null);
   const columnsMenuRef = useRef<HTMLDivElement>(null);
@@ -362,7 +362,7 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
 
   const openCheckout = (items: GiftCardItem[]) => {
     setPurchaseError('');
-    setCompletedOrders(null);
+    setPurchaseSuccess('');
     setCheckoutCards(items);
   };
 
@@ -400,7 +400,10 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
         setPurchaseError(data.error || 'Could not complete purchase.');
         return;
       }
-      setCompletedOrders(data.orders);
+      setCheckoutCards(null);
+      setPurchaseSuccess(
+        `Purchase complete. Order reference${data.orders.length === 1 ? '' : 's'}: ${data.orders.map((order) => order.orderCode).join(', ')}`,
+      );
       setSelectedIds((prev) => {
         const next = new Set(prev);
         for (const c of checkoutCards) next.delete(c.id);
@@ -1222,6 +1225,13 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
         }
       `}</style>
 
+      {purchaseSuccess && (
+        <div className="gc-success-box" role="status" data-testid="notice-purchase-success">
+          <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+          <div>{purchaseSuccess}</div>
+        </div>
+      )}
+
       <header className="gc-heading">
         <h1 className="gc-title" data-testid="text-buy-cards-title">Buy Cards</h1>
         <p className="gc-subtitle">
@@ -1867,7 +1877,7 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
           <div className="gc-modal" data-testid="modal-card-checkout">
             <div className="gc-modal-head">
               <h2 className="gc-modal-title" id="gc-checkout-modal-title">
-                {completedOrders ? 'Order Confirmed' : 'Confirm Card Purchase'}
+                Confirm Card Purchase
               </h2>
               <button
                 type="button"
@@ -1880,38 +1890,8 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
               </button>
             </div>
 
-            {completedOrders ? (
-              <>
-                <div className="gc-success-box">
-                  <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
-                  <div>
-                    <strong>Purchase complete.</strong> Your card order has been recorded.
-                  </div>
-                </div>
-                <div className="gc-order-list">
-                  {completedOrders.map((order) => (
-                    <div className="gc-order-row" key={order.id}>
-                      <div>
-                        <div style={{ fontWeight: 650 }}>{order.cardName}</div>
-                        <div className="gc-sku">{order.orderCode}</div>
-                      </div>
-                      <strong className="gc-num">{formatUsd(order.totalPriceUsd)}</strong>
-                    </div>
-                  ))}
-                </div>
-                <div className="gc-modal-actions">
-                  <button
-                    type="button"
-                    className="gc-buy-btn"
-                    onClick={() => setCheckoutCards(null)}
-                  >
-                    Done
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="gc-order-list">
+            <>
+              <div className="gc-order-list">
                   {checkoutCards.map((card) => (
                     <div className="gc-order-row" key={card.id}>
                       <div>
@@ -1923,9 +1903,9 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
                       <strong className="gc-num">{formatUsd(card.priceUsd)}</strong>
                     </div>
                   ))}
-                </div>
+              </div>
 
-                <div className="gc-summary-box">
+              <div className="gc-summary-box">
                   <div className="gc-summary-line">
                     <span style={{ color: 'var(--gc-muted)' }}>Order Total</span>
                     <strong className="gc-num">{formatUsd(checkoutTotalUsd)}</strong>
@@ -1936,25 +1916,25 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
                       {balanceUsd !== null ? formatUsd(balanceUsd) : '—'}
                     </strong>
                   </div>
-                </div>
+              </div>
 
-                {!hasEnoughBalance && (
+              {!hasEnoughBalance && (
                   <div className="gc-error-bar" role="status">
                     <AlertCircle size={15} aria-hidden="true" />
                     <span>
                       Insufficient balance for this purchase. Deposit funds first to complete checkout.
                     </span>
                   </div>
-                )}
+              )}
 
-                {purchaseError && (
+              {purchaseError && (
                   <div className="gc-error-bar" role="alert">
                     <AlertCircle size={15} aria-hidden="true" />
                     <span>{purchaseError}</span>
                   </div>
-                )}
+              )}
 
-                <div className="gc-modal-actions">
+              <div className="gc-modal-actions">
                   <button
                     type="button"
                     className="gc-info-btn"
@@ -1994,9 +1974,8 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
                       )}
                     </button>
                   )}
-                </div>
-              </>
-            )}
+              </div>
+            </>
           </div>
         </div>
       )}

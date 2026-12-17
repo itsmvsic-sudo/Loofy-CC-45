@@ -19,6 +19,9 @@ const router: IRouter = Router();
 const DEFAULT_VANILLA_GIFT_CARDS = [
   {
     sku: "VAN-VISA-25-DIG",
+    cardNumber: "4097 58** **** 4821",
+    bin: "409758",
+    issuer: "Sutton Bank",
     name: "Vanilla Visa eGift Card $25",
     brand: "VISA",
     cardType: "PREPAID EGIFT",
@@ -36,6 +39,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
   },
   {
     sku: "VAN-VISA-50-DIG",
+    cardNumber: "4118 10** **** 7394",
+    bin: "411810",
+    issuer: "Pathward, N.A.",
     name: "Vanilla Visa eGift Card $50",
     brand: "VISA",
     cardType: "PREPAID EGIFT",
@@ -53,6 +59,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
   },
   {
     sku: "VAN-VISA-100-DIG",
+    cardNumber: "4358 80** **** 6150",
+    bin: "435880",
+    issuer: "The Bancorp Bank, N.A.",
     name: "Vanilla Visa eGift Card $100",
     brand: "VISA",
     cardType: "PREPAID EGIFT",
@@ -70,6 +79,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
   },
   {
     sku: "VAN-VISA-200-DIG",
+    cardNumber: "4847 18** **** 9042",
+    bin: "484718",
+    issuer: "Sutton Bank",
     name: "Vanilla Visa eGift Card $200",
     brand: "VISA",
     cardType: "PREPAID EGIFT",
@@ -87,6 +99,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
   },
   {
     sku: "VAN-MC-25-DIG",
+    cardNumber: "5113 40** **** 3194",
+    bin: "511340",
+    issuer: "Pathward, N.A.",
     name: "Vanilla Mastercard eGift Card $25",
     brand: "MASTERCARD",
     cardType: "PREPAID EGIFT",
@@ -104,6 +119,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
   },
   {
     sku: "VAN-MC-50-DIG",
+    cardNumber: "5332 48** **** 8472",
+    bin: "533248",
+    issuer: "The Bancorp Bank, N.A.",
     name: "Vanilla Mastercard eGift Card $50",
     brand: "MASTERCARD",
     cardType: "PREPAID EGIFT",
@@ -121,6 +139,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
   },
   {
     sku: "VAN-MC-100-DIG",
+    cardNumber: "5432 75** **** 2068",
+    bin: "543275",
+    issuer: "Sutton Bank",
     name: "Vanilla Mastercard eGift Card $100",
     brand: "MASTERCARD",
     cardType: "PREPAID EGIFT",
@@ -138,6 +159,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
   },
   {
     sku: "VAN-VISA-50-PHY",
+    cardNumber: "4030 25** **** 5519",
+    bin: "403025",
+    issuer: "Sunrise Banks, N.A.",
     name: "Vanilla Visa Prepaid Physical $50",
     brand: "VISA",
     cardType: "PREPAID PHYSICAL",
@@ -155,6 +179,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
   },
   {
     sku: "VAN-VISA-100-PHY",
+    cardNumber: "4511 29** **** 1836",
+    bin: "451129",
+    issuer: "The Bancorp Bank, N.A.",
     name: "Vanilla Visa Prepaid Physical $100",
     brand: "VISA",
     cardType: "PREPAID PHYSICAL",
@@ -172,6 +199,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
   },
   {
     sku: "VAN-VISA-250-PHY",
+    cardNumber: "4147 20** **** 6704",
+    bin: "414720",
+    issuer: "Pathward, N.A.",
     name: "Vanilla Visa Prepaid Physical $250",
     brand: "VISA",
     cardType: "PREPAID PHYSICAL",
@@ -189,6 +219,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
   },
   {
     sku: "VAN-VISA-500-CORP",
+    cardNumber: "4791 26** **** 9281",
+    bin: "479126",
+    issuer: "The Bancorp Bank, N.A.",
     name: "Vanilla Visa Corporate Reward $500",
     brand: "VISA",
     cardType: "PREPAID EGIFT",
@@ -206,6 +239,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
   },
   {
     sku: "VAN-MC-250-CORP",
+    cardNumber: "5253 62** **** 4417",
+    bin: "525362",
+    issuer: "Sunrise Banks, N.A.",
     name: "Vanilla Mastercard Corporate Reward $250",
     brand: "MASTERCARD",
     cardType: "PREPAID EGIFT",
@@ -223,6 +259,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
   },
   {
     sku: "VAN-VISA-100-HOL",
+    cardNumber: "4217 83** **** 7930",
+    bin: "421783",
+    issuer: "Sutton Bank",
     name: "Vanilla Visa Holiday Edition $100",
     brand: "VISA",
     cardType: "PREPAID EGIFT",
@@ -240,6 +279,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
   },
   {
     sku: "VAN-VISA-100-CA",
+    cardNumber: "4600 12** **** 3625",
+    bin: "460012",
+    issuer: "Peoples Trust Company",
     name: "Vanilla Visa Prepaid Canada $100",
     brand: "VISA",
     cardType: "PREPAID EGIFT",
@@ -257,6 +299,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
   },
   {
     sku: "VAN-MC-50-CA",
+    cardNumber: "5178 05** **** 8149",
+    bin: "517805",
+    issuer: "Peoples Trust Company",
     name: "Vanilla Mastercard Prepaid Canada $50",
     brand: "MASTERCARD",
     cardType: "PREPAID EGIFT",
@@ -274,6 +319,9 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
   },
   {
     sku: "VAN-VISA-100-UK",
+    cardNumber: "4916 32** **** 5083",
+    bin: "491632",
+    issuer: "PrePay Technologies Ltd",
     name: "Vanilla Visa Prepaid UK £100 Eq.",
     brand: "VISA",
     cardType: "PREPAID EGIFT",
@@ -291,20 +339,58 @@ const DEFAULT_VANILLA_GIFT_CARDS = [
   },
 ];
 
+const DEFAULT_CARD_META_BY_SKU = new Map(
+  DEFAULT_VANILLA_GIFT_CARDS.map((card) => [
+    card.sku,
+    { cardNumber: card.cardNumber, bin: card.bin, issuer: card.issuer },
+  ]),
+);
+
 let seedPromise: Promise<void> | null = null;
 
 async function ensureGiftCardsSeeded(): Promise<void> {
   if (!seedPromise) {
     seedPromise = (async () => {
       const existing = await db
-        .select({ id: giftCardsTable.id })
-        .from(giftCardsTable)
-        .limit(1);
+        .select({
+          id: giftCardsTable.id,
+          sku: giftCardsTable.sku,
+          brand: giftCardsTable.brand,
+          region: giftCardsTable.region,
+          cardNumber: giftCardsTable.cardNumber,
+          bin: giftCardsTable.bin,
+          issuer: giftCardsTable.issuer,
+        })
+        .from(giftCardsTable);
       if (existing.length === 0) {
         await db
           .insert(giftCardsTable)
           .values(DEFAULT_VANILLA_GIFT_CARDS)
           .onConflictDoNothing({ target: giftCardsTable.sku });
+      } else {
+        for (const row of existing) {
+          if (!row.cardNumber || !row.bin || !row.issuer) {
+            const preset = DEFAULT_CARD_META_BY_SKU.get(row.sku);
+            const fallbackBin = row.brand === "MASTERCARD" ? "511340" : "409758";
+            const bin = row.bin || preset?.bin || fallbackBin;
+            const suffix = String(1000 + ((row.id * 7919) % 9000));
+            const cardNumber =
+              row.cardNumber ||
+              preset?.cardNumber ||
+              `${bin.slice(0, 4)} ${bin.slice(4, 6)}** **** ${suffix}`;
+            const fallbackIssuer =
+              row.region === "CA"
+                ? "Peoples Trust Company"
+                : row.region === "UK"
+                  ? "PrePay Technologies Ltd"
+                  : "Sutton Bank";
+            const issuer = row.issuer || preset?.issuer || fallbackIssuer;
+            await db
+              .update(giftCardsTable)
+              .set({ cardNumber, bin, issuer })
+              .where(eq(giftCardsTable.id, row.id));
+          }
+        }
       }
     })().catch((err) => {
       seedPromise = null;
@@ -318,6 +404,9 @@ function serializeGiftCard(row: GiftCard) {
   return {
     id: row.id,
     sku: row.sku,
+    cardNumber: row.cardNumber,
+    bin: row.bin,
+    issuer: row.issuer,
     name: row.name,
     brand: row.brand,
     cardType: row.cardType,

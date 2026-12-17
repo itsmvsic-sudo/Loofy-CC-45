@@ -20,6 +20,9 @@ import {
 type GiftCardItem = {
   id: number;
   sku: string;
+  cardNumber: string;
+  bin: string;
+  issuer: string;
   name: string;
   brand: string;
   cardType: string;
@@ -56,29 +59,21 @@ type PurchaseOrder = {
 };
 
 type ColumnKey =
-  | 'name'
-  | 'sku'
+  | 'cardNumber'
+  | 'bin'
+  | 'issuer'
   | 'brand'
   | 'cardType'
-  | 'denomination'
   | 'region'
-  | 'delivery'
-  | 'category'
-  | 'fee'
-  | 'stock'
   | 'price';
 
 const ALL_COLUMNS: Array<{ key: ColumnKey; label: string }> = [
-  { key: 'name', label: 'Product' },
-  { key: 'sku', label: 'SKU' },
+  { key: 'cardNumber', label: 'Card Number' },
+  { key: 'bin', label: 'BIN' },
+  { key: 'issuer', label: 'Issuer' },
   { key: 'brand', label: 'Brand' },
   { key: 'cardType', label: 'Type' },
-  { key: 'denomination', label: 'Denomination' },
   { key: 'region', label: 'Region' },
-  { key: 'delivery', label: 'Delivery' },
-  { key: 'category', label: 'Category' },
-  { key: 'fee', label: 'Activation Fee' },
-  { key: 'stock', label: 'Stock' },
   { key: 'price', label: 'Price' },
 ];
 
@@ -106,22 +101,19 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
 
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
   const [brandFilter, setBrandFilter] = useState('ALL');
+  const [binFilter, setBinFilter] = useState('ALL');
   const [typeFilter, setTypeFilter] = useState('ALL');
   const [regionFilter, setRegionFilter] = useState('ALL');
   const [denominationFilter, setDenominationFilter] = useState('ALL');
 
   const [isColumnsMenuOpen, setIsColumnsMenuOpen] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Record<ColumnKey, boolean>>({
-    name: true,
-    sku: true,
+    cardNumber: true,
+    bin: true,
+    issuer: true,
     brand: true,
     cardType: true,
-    denomination: true,
     region: true,
-    delivery: true,
-    category: true,
-    fee: true,
-    stock: true,
     price: true,
   });
 
@@ -202,11 +194,17 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
     return Array.from(new Set(cards.map((c) => c.region))).sort();
   }, [cards]);
 
+  const bins = useMemo(() => {
+    return Array.from(new Set(cards.map((c) => c.bin).filter(Boolean))).sort();
+  }, [cards]);
+
   const filteredCards = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
+    const compactQ = q.replace(/\s+/g, '');
     return cards.filter((card) => {
       if (selectedCategory !== 'ALL' && card.category !== selectedCategory) return false;
       if (brandFilter !== 'ALL' && card.brand !== brandFilter) return false;
+      if (binFilter !== 'ALL' && card.bin !== binFilter) return false;
       if (typeFilter !== 'ALL' && card.cardType !== typeFilter) return false;
       if (regionFilter !== 'ALL' && card.region !== regionFilter) return false;
       if (denominationFilter !== 'ALL' && card.denominationUsd !== Number(denominationFilter)) {
@@ -214,6 +212,10 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
       }
       if (!q) return true;
       return (
+        card.cardNumber.toLowerCase().includes(q) ||
+        card.cardNumber.replace(/\s+/g, '').toLowerCase().includes(compactQ) ||
+        card.bin.toLowerCase().includes(compactQ) ||
+        card.issuer.toLowerCase().includes(q) ||
         card.name.toLowerCase().includes(q) ||
         card.sku.toLowerCase().includes(q) ||
         card.brand.toLowerCase().includes(q) ||
@@ -223,13 +225,16 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
         String(card.denominationUsd).includes(q)
       );
     });
-  }, [cards, searchQuery, selectedCategory, brandFilter, typeFilter, regionFilter, denominationFilter]);
+  }, [cards, searchQuery, selectedCategory, brandFilter, binFilter, typeFilter, regionFilter, denominationFilter]);
 
   const activeFilterCount =
     (brandFilter !== 'ALL' ? 1 : 0) +
+    (binFilter !== 'ALL' ? 1 : 0) +
     (typeFilter !== 'ALL' ? 1 : 0) +
     (regionFilter !== 'ALL' ? 1 : 0) +
     (denominationFilter !== 'ALL' ? 1 : 0);
+
+  const visibleColumnCount = Object.values(visibleColumns).filter(Boolean).length + 2;
 
   const allFilteredSelected =
     filteredCards.length > 0 && filteredCards.every((card) => selectedIds.has(card.id));
@@ -514,7 +519,7 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
 
         .gc-filters-panel {
           display: grid;
-          grid-template-columns: repeat(4, minmax(0, 1fr));
+          grid-template-columns: repeat(5, minmax(0, 1fr));
           gap: 10px;
           margin-bottom: 14px;
           border: 1px solid var(--gc-line);
@@ -684,6 +689,27 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
         .gc-product-name {
           font-weight: 650;
           color: var(--gc-ink);
+        }
+        .gc-card-number {
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: 12px;
+          font-weight: 600;
+          font-variant-numeric: tabular-nums;
+          letter-spacing: .03em;
+          color: var(--gc-ink);
+        }
+        .gc-bin {
+          display: inline-flex;
+          align-items: center;
+          border: 1px solid var(--gc-line);
+          border-radius: 6px;
+          background: var(--gc-panel-hi);
+          padding: 2px 8px;
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: 12px;
+          font-weight: 650;
+          font-variant-numeric: tabular-nums;
+          color: var(--gc-accent);
         }
         .gc-sku {
           font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -987,7 +1013,7 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
           <input
             type="text"
             className="gc-search-input"
-            placeholder="Search gift cards, SKU, brand, region..."
+            placeholder="Search card number, BIN, issuer, brand, region..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             data-testid="input-search-cards"
@@ -1054,6 +1080,23 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
 
       {isFiltersOpen && (
         <div className="gc-filters-panel" data-testid="panel-card-filters">
+          <div className="gc-filter-field">
+            <label htmlFor="gc-bin-filter">BIN</label>
+            <select
+              id="gc-bin-filter"
+              className="gc-filter-select"
+              value={binFilter}
+              onChange={(e) => setBinFilter(e.target.value)}
+              data-testid="select-bin-filter"
+            >
+              <option value="ALL">All BINs</option>
+              {bins.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </select>
+          </div>
           <div className="gc-filter-field">
             <label htmlFor="gc-brand-filter">Brand</label>
             <select
@@ -1202,16 +1245,12 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
                     onChange={toggleSelectAll}
                   />
                 </th>
-                {visibleColumns.name && <th>Product</th>}
-                {visibleColumns.sku && <th>SKU</th>}
+                {visibleColumns.cardNumber && <th>Card Number</th>}
+                {visibleColumns.bin && <th>BIN</th>}
+                {visibleColumns.issuer && <th>Issuer</th>}
                 {visibleColumns.brand && <th>Brand</th>}
                 {visibleColumns.cardType && <th>Type</th>}
-                {visibleColumns.denomination && <th>Denomination</th>}
                 {visibleColumns.region && <th>Region</th>}
-                {visibleColumns.delivery && <th>Delivery</th>}
-                {visibleColumns.category && <th>Category</th>}
-                {visibleColumns.fee && <th>Fee</th>}
-                {visibleColumns.stock && <th>Stock</th>}
                 {visibleColumns.price && <th>Price</th>}
                 <th>Actions</th>
               </tr>
@@ -1219,14 +1258,14 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
             <tbody>
               {isLoading ? (
                 <tr>
-                  <td colSpan={13} className="gc-empty-state">
+                  <td colSpan={visibleColumnCount} className="gc-empty-state">
                     <Loader2 size={16} className="gc-spin" style={{ display: 'inline', marginRight: 8 }} />
                     Loading Vanilla prepaid gift cards...
                   </td>
                 </tr>
               ) : filteredCards.length === 0 ? (
                 <tr>
-                  <td colSpan={13} className="gc-empty-state">
+                  <td colSpan={visibleColumnCount} className="gc-empty-state">
                     No Vanilla prepaid gift cards match your current search or filters.
                   </td>
                 </tr>
@@ -1245,8 +1284,21 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
                           onChange={() => toggleRow(card.id)}
                         />
                       </td>
-                      {visibleColumns.name && <td className="gc-product-name">{card.name}</td>}
-                      {visibleColumns.sku && <td className="gc-sku">{card.sku}</td>}
+                      {visibleColumns.cardNumber && (
+                        <td className="gc-card-number" data-testid={`text-card-number-${card.sku}`}>
+                          {card.cardNumber}
+                        </td>
+                      )}
+                      {visibleColumns.bin && (
+                        <td data-testid={`text-card-bin-${card.sku}`}>
+                          <span className="gc-bin">{card.bin}</span>
+                        </td>
+                      )}
+                      {visibleColumns.issuer && (
+                        <td className="gc-product-name" data-testid={`text-card-issuer-${card.sku}`}>
+                          {card.issuer}
+                        </td>
+                      )}
                       {visibleColumns.brand && (
                         <td>
                           <span
@@ -1257,26 +1309,7 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
                         </td>
                       )}
                       {visibleColumns.cardType && <td>{card.cardType}</td>}
-                      {visibleColumns.denomination && (
-                        <td className="gc-num">
-                          {formatUsd(card.denominationUsd)} {card.currency}
-                        </td>
-                      )}
                       {visibleColumns.region && <td>{card.region}</td>}
-                      {visibleColumns.delivery && <td>{card.delivery}</td>}
-                      {visibleColumns.category && (
-                        <td>
-                          <span className="gc-tag-pill">{card.category}</span>
-                        </td>
-                      )}
-                      {visibleColumns.fee && (
-                        <td className="gc-num">{formatUsd(card.activationFeeUsd)}</td>
-                      )}
-                      {visibleColumns.stock && (
-                        <td className="gc-num">
-                          {card.stock > 0 ? `${card.stock} avail.` : 'Out of stock'}
-                        </td>
-                      )}
                       {visibleColumns.price && (
                         <td className="gc-price">{formatUsd(card.priceUsd)}</td>
                       )}
@@ -1341,6 +1374,18 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
             </div>
             <p className="gc-modal-desc">{infoCard.description}</p>
             <div className="gc-detail-grid">
+              <div className="gc-detail-item">
+                <small>Card Number</small>
+                <strong className="gc-card-number">{infoCard.cardNumber}</strong>
+              </div>
+              <div className="gc-detail-item">
+                <small>BIN</small>
+                <strong className="gc-num">{infoCard.bin}</strong>
+              </div>
+              <div className="gc-detail-item">
+                <small>Issuer</small>
+                <strong>{infoCard.issuer}</strong>
+              </div>
               <div className="gc-detail-item">
                 <small>Network</small>
                 <strong>{infoCard.brand}</strong>

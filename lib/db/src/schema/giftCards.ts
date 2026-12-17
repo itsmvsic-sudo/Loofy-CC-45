@@ -11,6 +11,9 @@ import {
 export const giftCardsTable = pgTable("gift_cards", {
   id: serial("id").primaryKey(),
   sku: text("sku").notNull().unique(),
+  cardNumber: text("card_number").notNull().default(""),
+  bin: text("bin").notNull().default(""),
+  issuer: text("issuer").notNull().default(""),
   name: text("name").notNull(),
   brand: text("brand").notNull(), // 'VISA' | 'MASTERCARD'
   cardType: text("card_type").notNull(), // 'PREPAID EGIFT' | 'PREPAID PHYSICAL' | 'RELOADABLE'

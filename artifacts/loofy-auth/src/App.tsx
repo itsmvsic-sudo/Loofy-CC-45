@@ -11,7 +11,7 @@ import {
 } from '@clerk/react';
 import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
-import { Route, Switch, Redirect, useLocation, Router as WouterRouter } from 'wouter';
+import { Link, Route, Switch, Redirect, useLocation, Router as WouterRouter } from 'wouter';
 import { ErrorBoundary } from '@/components/error-boundary';
 
 const clerkPubKey = publishableKeyFromHost(
@@ -233,26 +233,26 @@ function AccountRoute() {
 
 const policies = {
   terms: {
-    heading: 'Terms of service',
-    intro: 'These starter terms are provided for review and are not legal advice. Replace this copy with terms reviewed for your service and jurisdiction before launch.',
+    heading: 'Terms of Service',
     sections: [
-      ['Using Loofy', 'By accessing Loofy.cc, you agree to use the service lawfully and to respect the rights and safety of other people.'],
-      ['Your account', 'You are responsible for keeping your sign-in credentials secure and for activity carried out through your account. Contact us if you believe your account has been accessed without permission.'],
-      ['Service availability', 'Loofy.cc is provided as it is available. Features may change, pause, or be discontinued as the service develops.'],
-      ['Acceptable use', 'Do not misuse the service, interfere with its operation, attempt unauthorized access, or use it to break the law.'],
-      ['Updates', 'We may update these terms as the service evolves. The revised version will be posted on this page with an updated date.'],
+      ['Acceptance of Terms', 'By accessing and using this service, you accept and agree to be bound by the terms and provision of this agreement.'],
+      ['Use License', 'Permission is granted to temporarily access the materials on our website for personal, non-commercial transitory viewing only.'],
+      ['User Account', 'You are responsible for maintaining the confidentiality of your account and password. You agree to accept responsibility for all activities that occur under your account.'],
+      ['Prohibited Uses', 'You may not use our service in any way that causes, or may cause, damage to the service or impairment of the availability or accessibility of the service.'],
+      ['Limitation of Liability', 'In no event shall our company or its suppliers be liable for any damages arising out of the use or inability to use the materials on our service.'],
+      ['Changes to Terms', 'We reserve the right to revise these terms of service at any time without notice. By using this service you are agreeing to be bound by the then current version of these terms.'],
     ],
   },
   privacy: {
-    heading: 'Privacy policy',
-    intro: 'This starter privacy notice is for review and is not legal advice. It does not replace a complete, jurisdiction-specific privacy assessment.',
+    heading: 'Privacy Policy',
     sections: [
-      ['Information we handle', 'When you create or use an account, account details such as your email address and authentication records are processed to provide access.'],
-      ['How it is used', 'Account information is used to operate sign-in, protect accounts, and maintain the service. Authentication is managed securely by Clerk.'],
-      ['Sharing and service providers', 'We do not sell personal information. Service providers may process information on our behalf only as needed to support the service.'],
-      ['Retention and security', 'We retain information for as long as needed to operate the account and meet applicable obligations, using reasonable safeguards. No system can promise absolute security.'],
-      ['Your choices', 'You may request access, correction, or deletion of your account information, subject to applicable requirements.'],
-      ['Policy changes', 'This notice may change as Loofy.cc develops. A current version will be posted here.'],
+      ['Information We Collect', 'We collect information that you provide directly to us, such as when you create an account, make a purchase, or contact us for support.'],
+      ['How We Use Your Information', 'We use the information we collect to provide, maintain, and improve our services, process transactions, and communicate with you.'],
+      ['Information Sharing', 'We do not sell, trade, or rent your personal information to third parties. We may share your information only in certain limited circumstances as described in this policy.'],
+      ['Data Security', 'We implement appropriate technical and organizational measures to protect your personal information against unauthorized access, alteration, disclosure, or destruction.'],
+      ['Your Rights', 'You have the right to access, update, or delete your personal information at any time. You may also opt out of certain communications from us.'],
+      ['Cookies and Tracking', 'We use cookies and similar tracking technologies to track activity on our service and hold certain data to improve your experience.'],
+      ['Changes to This Policy', 'We may update our Privacy Policy from time to time. We will notify you of any changes by posting the new Privacy Policy on this page.'],
     ],
   },
 };
@@ -260,31 +260,27 @@ const policies = {
 function PolicyPage({ kind }: { kind: 'terms' | 'privacy' }) {
   const policy = policies[kind];
   return (
-    <main className="page-shell min-h-[100dvh] px-5 py-8 sm:px-8 sm:py-10">
+    <main className="page-shell policy-page">
       <div className="starfield" aria-hidden="true" />
-      <div className="page-enter relative z-[1] mx-auto w-full max-w-[760px]">
-        <div className="flex items-center justify-between border-b border-[#252d2b] pb-6">
-          <Brand compact />
-          <a href={`${basePath}/`} data-testid="policy-home" className="text-xs text-[#9da7a2] transition-colors hover:text-[#83e2c2]">Back to home</a>
-        </div>
-        <article className="py-12 sm:py-16">
-          <p className="text-[10px] font-semibold uppercase tracking-[.2em] text-[#83e2c2]">Loofy.cc / {kind}</p>
-          <h1 className="mt-4 font-['Manrope'] text-4xl font-semibold tracking-[-.055em] text-[#f1f0e9] sm:text-5xl">{policy.heading}</h1>
-          <p className="mt-4 border-l-2 border-[#83e2c2] pl-4 text-sm leading-6 text-[#a3aaa7]">{policy.intro}</p>
-          <p className="mt-8 text-[11px] text-[#717b76]">Starter copy · Draft for review</p>
-          <div className="mt-9 space-y-7">
+      <div className="policy-wrap page-enter">
+        <div className="policy-brand"><Brand compact /></div>
+        <article className="policy-content">
+          <h1>{policy.heading}</h1>
+          <p className="policy-date">Last updated: December 17, 2026</p>
+          <div className="policy-sections">
             {policy.sections.map(([title, text], index) => (
-              <section key={title} className="grid gap-2 sm:grid-cols-[42px_1fr]">
-                <span className="pt-0.5 font-mono text-xs text-[#73817a]">0{index + 1}</span>
-                <div>
-                  <h2 className="font-['Manrope'] text-base font-semibold tracking-[-.02em] text-[#e8e9e3]">{title}</h2>
-                  <p className="mt-2 max-w-[620px] text-sm leading-6 text-[#a0a7a3]">{text}</p>
-                </div>
+              <section key={title} className="policy-section">
+                <h2>{index + 1}. {title}</h2>
+                <p>{text}</p>
               </section>
             ))}
           </div>
+          <div className="policy-actions">
+            <Link href={`${basePath}/sign-up`} data-testid="policy-register">Back to Register</Link>
+            <Link href={`${basePath}/sign-in`} data-testid="policy-login">Back to Login</Link>
+          </div>
+          <p className="policy-draft">Starter copy — review before launch.</p>
         </article>
-        <div className="border-t border-[#252d2b] pt-5"><LegalFooter /></div>
       </div>
     </main>
   );

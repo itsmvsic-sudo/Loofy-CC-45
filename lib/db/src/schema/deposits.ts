@@ -21,5 +21,20 @@ export const depositsTable = pgTable("deposits", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+export const manualDepositRequestsTable = pgTable("manual_deposit_requests", {
+  id: serial("id").primaryKey(),
+  userId: text("user_id").notNull(),
+  method: text("method").notNull(), // 'cashapp' | 'chime'
+  amountUsd: numeric("amount_usd", { precision: 12, scale: 2 }).notNull(),
+  note: text("note").notNull().unique(),
+  recipient: text("recipient").notNull(),
+  status: text("status").notNull().default("pending"), // 'pending' | 'completed' | 'expired'
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 export type Deposit = typeof depositsTable.$inferSelect;
 export type NewDeposit = typeof depositsTable.$inferInsert;
+export type ManualDepositRequest = typeof manualDepositRequestsTable.$inferSelect;
+export type NewManualDepositRequest = typeof manualDepositRequestsTable.$inferInsert;

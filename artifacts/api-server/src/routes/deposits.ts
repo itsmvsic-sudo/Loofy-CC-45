@@ -1,15 +1,50 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { Router, type IRouter, type Request } from "express";
 import { getAuth } from "@clerk/express";
-import { and, desc, eq } from "drizzle-orm";
-import { db, depositsTable, type Deposit } from "@workspace/db";
+import { and, desc, eq, lt } from "drizzle-orm";
+import {
+  db,
+  depositsTable,
+  manualDepositRequestsTable,
+  type Deposit,
+  type ManualDepositRequest,
+} from "@workspace/db";
 
 const router: IRouter = Router();
 
 const NOWPAYMENTS_BASE_URL = "https://api.nowpayments.io/v1";
 const MIN_DEPOSIT_USD = 15;
 const MAX_DEPOSIT_USD = 100000;
+const MANUAL_MAX_DEPOSIT_USD = 10000;
+const MANUAL_REQUEST_TTL_MS = 30 * 60 * 1000;
 const CURRENCIES_CACHE_TTL_MS = 10 * 60 * 1000;
+const NOTE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+function getManualRecipients() {
+  return {
+    cashapp: process.env.CASHAPP_RECIPIENT?.trim() || "Message @ihavecards on telegram for the tag",
+    chime: process.env.CHIME_RECIPIENT?.trim() || "$peeskiii7",
+  };
+}
+
+function generateDepositNote(): string {
+  return Array.from({ length: 8 }, () => NOTE_ALPHABET[randomInt(NOTE_ALPHABET.length)]).join("");
+}
+
+function serializeManualRequest(row: ManualDepositRequest) {
+  const effectiveStatus =
+    row.status === "pending" && row.expiresAt.getTime() <= Date.now() ? "expired" : row.status;
+  return {
+    id: row.id,
+    method: row.method as "cashapp" | "chime",
+    amountUsd: Number(row.amountUsd),
+    note: row.note,
+    recipient: row.recipient,
+    status: effectiveStatus,
+    expiresAt: row.expiresAt.toISOString(),
+    createdAt: row.createdAt.toISOString(),
+  };
+}
 
 type NowPaymentsFullCurrency = {
   id: number;
@@ -454,6 +489,110 @@ router.post("/deposits", async (req, res): Promise<void> => {
   } catch (err) {
     req.log.error({ err }, "Failed to create NOWPayments deposit");
     res.status(502).json({ error: "Failed to communicate with NOWPayments." });
+  }
+});
+
+router.get("/deposits/manual", async (req, res): Promise<void> => {
+  const { userId } = getAuth(req);
+  if (!userId) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+
+  try {
+    const now = new Date();
+    await db
+      .update(manualDepositRequestsTable)
+      .set({ status: "expired", updatedAt: now })
+      .where(
+        and(
+          eq(manualDepositRequestsTable.userId, userId),
+          eq(manualDepositRequestsTable.status, "pending"),
+          lt(manualDepositRequestsTable.expiresAt, now),
+        ),
+      );
+
+    const rows = await db
+      .select()
+      .from(manualDepositRequestsTable)
+      .where(eq(manualDepositRequestsTable.userId, userId))
+      .orderBy(desc(manualDepositRequestsTable.createdAt))
+      .limit(50);
+
+    res.json({
+      requests: rows.map(serializeManualRequest),
+      recipients: getManualRecipients(),
+      minAmountUsd: MIN_DEPOSIT_USD,
+      maxAmountUsd: MANUAL_MAX_DEPOSIT_USD,
+    });
+  } catch (err) {
+    req.log.error({ err }, "Failed to load manual deposit requests");
+    res.status(500).json({ error: "Failed to load deposit requests." });
+  }
+});
+
+router.post("/deposits/manual", async (req, res): Promise<void> => {
+  const { userId } = getAuth(req);
+  if (!userId) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const method = body.method === "cashapp" || body.method === "chime" ? body.method : null;
+  const amountUsd = Number(body.amountUsd);
+
+  if (!method) {
+    res.status(400).json({ error: "Select Cash App or Chime." });
+    return;
+  }
+
+  if (!Number.isFinite(amountUsd) || amountUsd < MIN_DEPOSIT_USD || amountUsd > MANUAL_MAX_DEPOSIT_USD) {
+    res.status(400).json({
+      error: `Deposit amount must be between $${MIN_DEPOSIT_USD} and $${MANUAL_MAX_DEPOSIT_USD}.`,
+    });
+    return;
+  }
+
+  const roundedUsd = Math.round(amountUsd * 100) / 100;
+  const recipients = getManualRecipients();
+  const recipient = recipients[method];
+  const expiresAt = new Date(Date.now() + MANUAL_REQUEST_TTL_MS);
+
+  try {
+    let inserted: ManualDepositRequest | undefined;
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const note = generateDepositNote();
+      try {
+        const rows = await db
+          .insert(manualDepositRequestsTable)
+          .values({
+            userId,
+            method,
+            amountUsd: roundedUsd.toFixed(2),
+            note,
+            recipient,
+            status: "pending",
+            expiresAt,
+          })
+          .returning();
+        inserted = rows[0];
+        break;
+      } catch (insertErr: unknown) {
+        const code = (insertErr as { code?: string })?.code;
+        if (code !== "23505" || attempt === 4) throw insertErr;
+      }
+    }
+
+    if (!inserted) {
+      res.status(500).json({ error: "Could not create deposit request." });
+      return;
+    }
+
+    res.status(201).json({ request: serializeManualRequest(inserted) });
+  } catch (err) {
+    req.log.error({ err, method }, "Failed to create manual deposit request");
+    res.status(500).json({ error: "Failed to create deposit request." });
   }
 });
 

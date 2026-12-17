@@ -53,8 +53,28 @@ type DepositInvoice = {
   updatedAt: string;
 };
 
+type DepositMethod = 'crypto' | 'cashapp' | 'chime';
+
+type ManualDepositRequest = {
+  id: number;
+  method: 'cashapp' | 'chime';
+  amountUsd: number;
+  note: string;
+  recipient: string;
+  status: string;
+  expiresAt: string;
+  createdAt: string;
+};
+
+type ManualRecipients = {
+  cashapp: string;
+  chime: string;
+};
+
 const apiBase = `${import.meta.env.BASE_URL}api`;
 const PRESET_AMOUNTS = [15, 20, 25, 50, 100];
+const MANUAL_MIN_USD = 15;
+const MANUAL_MAX_USD = 10000;
 
 const STATUS_META: Record<string, { label: string; tone: 'pending' | 'success' | 'danger' }> = {
   waiting: { label: 'Waiting for payment', tone: 'pending' },
@@ -91,6 +111,8 @@ function CoinBadge({ logoUrl, symbol }: { logoUrl?: string; symbol: string }) {
 
 export function DepositPage() {
   const { getToken } = useAuth();
+  const [activeMethod, setActiveMethod] = useState<DepositMethod>('crypto');
+
   const [coins, setCoins] = useState<CoinGroup[]>([]);
   const [isLoadingCoins, setIsLoadingCoins] = useState(true);
   const [coinsError, setCoinsError] = useState('');
@@ -110,6 +132,17 @@ export function DepositPage() {
   const [invoice, setInvoice] = useState<DepositInvoice | null>(null);
   const [isRefreshingStatus, setIsRefreshingStatus] = useState(false);
   const [copiedField, setCopiedField] = useState<string | null>(null);
+
+  const [manualAmountInput, setManualAmountInput] = useState('15.00');
+  const [manualRequests, setManualRequests] = useState<ManualDepositRequest[]>([]);
+  const [manualRecipients, setManualRecipients] = useState<ManualRecipients>({
+    cashapp: 'Message @ihavecards on telegram for the tag',
+    chime: '$peeskiii7',
+  });
+  const [isLoadingManual, setIsLoadingManual] = useState(false);
+  const [isCreatingManual, setIsCreatingManual] = useState(false);
+  const [manualError, setManualError] = useState('');
+  const [latestManualRequest, setLatestManualRequest] = useState<ManualDepositRequest | null>(null);
 
   const coinDropdownRef = useRef<HTMLDivElement>(null);
   const networkDropdownRef = useRef<HTMLDivElement>(null);
@@ -247,6 +280,73 @@ export function DepositPage() {
     return () => window.clearInterval(interval);
   }, [invoice, refreshInvoiceStatus]);
 
+  const loadManualRequests = useCallback(async () => {
+    setIsLoadingManual(true);
+    try {
+      const headers = await authHeaders();
+      const res = await fetch(`${apiBase}/deposits/manual`, {
+        headers,
+        credentials: 'same-origin',
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        requests?: ManualDepositRequest[];
+        recipients?: ManualRecipients;
+      };
+      if (Array.isArray(data.requests)) setManualRequests(data.requests);
+      if (data.recipients) setManualRecipients(data.recipients);
+    } finally {
+      setIsLoadingManual(false);
+    }
+  }, [authHeaders]);
+
+  useEffect(() => {
+    if (activeMethod === 'cashapp' || activeMethod === 'chime') {
+      void loadManualRequests();
+    }
+  }, [activeMethod, loadManualRequests]);
+
+  const parsedManualAmount = Number.parseFloat(manualAmountInput);
+  const isManualAmountValid =
+    Number.isFinite(parsedManualAmount) &&
+    parsedManualAmount >= MANUAL_MIN_USD &&
+    parsedManualAmount <= MANUAL_MAX_USD;
+
+  const adjustManualAmount = (delta: number) => {
+    const base = Number.isFinite(parsedManualAmount) ? parsedManualAmount : MANUAL_MIN_USD;
+    const next = Math.min(MANUAL_MAX_USD, Math.max(MANUAL_MIN_USD, Math.round((base + delta) * 100) / 100));
+    setManualAmountInput(next.toFixed(2));
+  };
+
+  const handleCreateManualRequest = async () => {
+    if ((activeMethod !== 'cashapp' && activeMethod !== 'chime') || !isManualAmountValid) return;
+    setIsCreatingManual(true);
+    setManualError('');
+    try {
+      const headers = await authHeaders();
+      const res = await fetch(`${apiBase}/deposits/manual`, {
+        method: 'POST',
+        headers,
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          method: activeMethod,
+          amountUsd: parsedManualAmount,
+        }),
+      });
+      const data = (await res.json()) as { request?: ManualDepositRequest; error?: string };
+      if (!res.ok || !data.request) {
+        setManualError(data.error || 'Could not create deposit request.');
+        return;
+      }
+      setLatestManualRequest(data.request);
+      setManualRequests((prev) => [data.request!, ...prev]);
+    } catch {
+      setManualError('Network error while creating deposit request.');
+    } finally {
+      setIsCreatingManual(false);
+    }
+  };
+
   const parsedAmount = Number.parseFloat(amountInput);
   const isAmountValid = Number.isFinite(parsedAmount) && parsedAmount >= minDepositUsd;
   const canSubmit = Boolean(selectedCoin && selectedNetwork && isAmountValid && !isCreating && !invoice);
@@ -374,8 +474,9 @@ export function DepositPage() {
         }
         .deposit-method-row {
           display: flex;
+          flex-wrap: wrap;
           align-items: center;
-          gap: 9px;
+          gap: 8px;
           margin-bottom: 18px;
         }
         .deposit-method {
@@ -383,14 +484,136 @@ export function DepositPage() {
           min-height: 36px;
           align-items: center;
           gap: 8px;
-          border: 1px solid #e6e7e5;
+          border: 1px solid var(--dep-line);
           border-radius: 8px;
-          background: #f0f1ef;
-          padding: 0 14px;
-          color: #17191a;
+          background: var(--dep-field);
+          padding: 0 13px;
+          color: var(--dep-ink);
           font: inherit;
           font-size: 13px;
+          font-weight: 650;
+          cursor: pointer;
+          transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+        }
+        .deposit-method:hover { border-color: #464c50; background: var(--dep-field-hover); }
+        .deposit-method.is-selected {
+          border-color: #e6e7e5;
+          background: #f0f1ef;
+          color: #17191a;
           font-weight: 700;
+        }
+        .deposit-brand-badge {
+          display: inline-grid;
+          width: 18px;
+          height: 18px;
+          place-items: center;
+          border-radius: 4px;
+          font-size: 11px;
+          font-weight: 800;
+          line-height: 1;
+          flex: 0 0 auto;
+        }
+        .deposit-brand-badge.is-cashapp { background: #00d632; color: #052e16; }
+        .deposit-brand-badge.is-chime { background: #1ec677; color: #052e16; }
+        .manual-instructions {
+          margin: 0 0 16px;
+          color: var(--dep-muted);
+          font-size: 13px;
+          line-height: 1.5;
+        }
+        .manual-instructions strong { color: var(--dep-ink); font-weight: 700; }
+        .manual-latest-note {
+          margin-top: 14px;
+          border: 1px solid rgba(131, 226, 194, .32);
+          border-radius: 8px;
+          background: rgba(131, 226, 194, .08);
+          padding: 12px 13px;
+        }
+        .manual-latest-title {
+          margin: 0;
+          color: var(--dep-ink);
+          font-size: 12px;
+          font-weight: 700;
+        }
+        .manual-latest-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          margin-top: 8px;
+        }
+        .manual-latest-code {
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: 16px;
+          font-weight: 700;
+          letter-spacing: .08em;
+          color: #83e2c2;
+        }
+        .manual-latest-sub {
+          margin: 6px 0 0;
+          color: var(--dep-muted);
+          font-size: 11px;
+        }
+        .manual-requests-section { margin-top: 20px; }
+        .manual-requests-heading {
+          margin: 0 0 10px;
+          color: var(--dep-ink);
+          font-size: 13px;
+          font-weight: 700;
+        }
+        .manual-requests-list {
+          display: grid;
+          gap: 7px;
+          max-height: 360px;
+          overflow-y: auto;
+        }
+        .manual-request-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          border: 1px solid var(--dep-line);
+          border-radius: 7px;
+          background: var(--dep-field);
+          padding: 9px 11px;
+          font-size: 12px;
+        }
+        .manual-request-info {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 6px;
+          min-width: 0;
+          color: var(--dep-ink);
+        }
+        .manual-request-note {
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-weight: 700;
+        }
+        .manual-request-right {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          flex: 0 0 auto;
+        }
+        .manual-status-badge {
+          border: 1px solid var(--dep-line);
+          border-radius: 5px;
+          padding: 2px 7px;
+          font-size: 11px;
+          font-weight: 600;
+          text-transform: lowercase;
+        }
+        .manual-status-badge.is-pending { color: #fbbf24; border-color: rgba(245, 158, 11, .35); background: rgba(245, 158, 11, .1); }
+        .manual-status-badge.is-completed { color: #4ade80; border-color: rgba(34, 197, 94, .35); background: rgba(34, 197, 94, .12); }
+        .manual-status-badge.is-expired { color: var(--dep-muted); background: rgba(255, 255, 255, .03); }
+        .manual-requests-empty {
+          border: 1px dashed var(--dep-line);
+          border-radius: 7px;
+          padding: 14px;
+          color: var(--dep-muted);
+          font-size: 12px;
+          text-align: center;
         }
         .deposit-field { margin-top: 14px; position: relative; }
         .deposit-label {
@@ -781,13 +1004,14 @@ export function DepositPage() {
           --dep-field: #f1f4f2;
           --dep-field-hover: #e8edea;
         }
-        .account-light .deposit-method,
+        .account-light .deposit-method.is-selected,
         .account-light .deposit-preset.is-selected,
         .account-light .deposit-submit {
           border-color: #1f2522;
           background: #1f2522;
           color: #ffffff;
         }
+        .account-light .manual-latest-code { color: #1f7a58; }
         .account-light .deposit-submit:hover:not(:disabled) { background: #313935; }
         .account-light .deposit-submit:disabled {
           border-color: #cfd6d2;
@@ -830,15 +1054,52 @@ export function DepositPage() {
       </header>
 
       <div className={`deposit-layout${invoice ? ' has-invoice' : ''}`}>
-        <section className="deposit-card" aria-label="Cryptocurrency deposit" data-testid="panel-deposit-form">
-          <div className="deposit-method-row">
-            <span className="deposit-method" data-testid="method-crypto">
+        <section className="deposit-card" aria-label="Deposit options" data-testid="panel-deposit-form">
+          <div className="deposit-method-row" role="tablist" aria-label="Deposit payment method">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeMethod === 'crypto'}
+              className={`deposit-method${activeMethod === 'crypto' ? ' is-selected' : ''}`}
+              onClick={() => setActiveMethod('crypto')}
+              data-testid="method-crypto"
+            >
               <Coins size={15} aria-hidden="true" />
               Crypto
-            </span>
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeMethod === 'cashapp'}
+              className={`deposit-method${activeMethod === 'cashapp' ? ' is-selected' : ''}`}
+              onClick={() => {
+                setActiveMethod('cashapp');
+                setManualError('');
+              }}
+              data-testid="method-cashapp"
+            >
+              <span className="deposit-brand-badge is-cashapp" aria-hidden="true">$</span>
+              Cash App
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeMethod === 'chime'}
+              className={`deposit-method${activeMethod === 'chime' ? ' is-selected' : ''}`}
+              onClick={() => {
+                setActiveMethod('chime');
+                setManualError('');
+              }}
+              data-testid="method-chime"
+            >
+              <span className="deposit-brand-badge is-chime" aria-hidden="true">C</span>
+              Chime
+            </button>
           </div>
 
-          <div className="deposit-field" ref={coinDropdownRef}>
+          {activeMethod === 'crypto' ? (
+            <>
+              <div className="deposit-field" ref={coinDropdownRef}>
             <label className="deposit-label" htmlFor="deposit-coin-trigger">Coin</label>
             <button
               id="deposit-coin-trigger"
@@ -1037,24 +1298,171 @@ export function DepositPage() {
             </div>
           )}
 
-          <button
-            type="button"
-            className="deposit-submit"
-            disabled={!canSubmit}
-            onClick={() => void handleCreateDeposit()}
-            data-testid="button-create-deposit"
-          >
-            {isCreating ? (
-              <>
-                <Loader2 size={15} className="deposit-spin" aria-hidden="true" />
-                Creating Deposit...
-              </>
-            ) : invoice ? (
-              'Invoice Created'
-            ) : (
-              'Create Deposit'
-            )}
-          </button>
+              <button
+                type="button"
+                className="deposit-submit"
+                disabled={!canSubmit}
+                onClick={() => void handleCreateDeposit()}
+                data-testid="button-create-deposit"
+              >
+                {isCreating ? (
+                  <>
+                    <Loader2 size={15} className="deposit-spin" aria-hidden="true" />
+                    Creating Deposit...
+                  </>
+                ) : invoice ? (
+                  'Invoice Created'
+                ) : (
+                  'Create Deposit'
+                )}
+              </button>
+            </>
+          ) : (
+            <div data-testid={`panel-manual-${activeMethod}`}>
+              <p className="manual-instructions" data-testid="text-manual-instructions">
+                {activeMethod === 'cashapp' ? (
+                  <>
+                    <strong>{manualRecipients.cashapp}</strong> and include the exact note we give you when you create a deposit request.
+                  </>
+                ) : (
+                  <>
+                    Send payment to <strong>{manualRecipients.chime}</strong> and include the exact note we give you when you create a deposit request.
+                  </>
+                )}
+              </p>
+
+              <div className="deposit-field">
+                <label className="deposit-label" htmlFor="manual-deposit-amount">Amount (USD)</label>
+                <div className="deposit-stepper">
+                  <button
+                    type="button"
+                    className="deposit-step-btn"
+                    disabled={Number.isFinite(parsedManualAmount) && parsedManualAmount <= MANUAL_MIN_USD}
+                    onClick={() => adjustManualAmount(-5)}
+                    aria-label="Decrease amount"
+                    data-testid="button-manual-minus"
+                  >
+                    <Minus size={14} aria-hidden="true" />
+                  </button>
+                  <input
+                    id="manual-deposit-amount"
+                    type="number"
+                    min={MANUAL_MIN_USD}
+                    max={MANUAL_MAX_USD}
+                    step="0.01"
+                    className="deposit-amount-input"
+                    value={manualAmountInput}
+                    onChange={(e) => setManualAmountInput(e.target.value)}
+                    onBlur={() => {
+                      if (Number.isFinite(parsedManualAmount)) {
+                        const clamped = Math.min(MANUAL_MAX_USD, Math.max(MANUAL_MIN_USD, parsedManualAmount));
+                        setManualAmountInput(clamped.toFixed(2));
+                      } else {
+                        setManualAmountInput(MANUAL_MIN_USD.toFixed(2));
+                      }
+                    }}
+                    data-testid="input-manual-amount"
+                  />
+                  <button
+                    type="button"
+                    className="deposit-step-btn"
+                    disabled={Number.isFinite(parsedManualAmount) && parsedManualAmount >= MANUAL_MAX_USD}
+                    onClick={() => adjustManualAmount(5)}
+                    aria-label="Increase amount"
+                    data-testid="button-manual-plus"
+                  >
+                    <Plus size={14} aria-hidden="true" />
+                  </button>
+                </div>
+                <p className="deposit-min-note">Min ${MANUAL_MIN_USD}, max ${MANUAL_MAX_USD}</p>
+              </div>
+
+              {manualError && (
+                <div className="deposit-error" role="alert" data-testid="manual-deposit-error">
+                  <AlertCircle size={15} aria-hidden="true" />
+                  <span>{manualError}</span>
+                </div>
+              )}
+
+              <button
+                type="button"
+                className="deposit-submit"
+                disabled={!isManualAmountValid || isCreatingManual}
+                onClick={() => void handleCreateManualRequest()}
+                data-testid="button-create-manual-deposit"
+              >
+                {isCreatingManual ? (
+                  <>
+                    <Loader2 size={15} className="deposit-spin" aria-hidden="true" />
+                    Creating request...
+                  </>
+                ) : activeMethod === 'cashapp' ? (
+                  'Create Cash App deposit request'
+                ) : (
+                  'Create Chime deposit request'
+                )}
+              </button>
+
+              {latestManualRequest && latestManualRequest.method === activeMethod && (
+                <div className="manual-latest-note" role="status" data-testid="panel-latest-manual-note">
+                  <p className="manual-latest-title">Include this exact note with your ${latestManualRequest.amountUsd.toFixed(2)} payment:</p>
+                  <div className="manual-latest-row">
+                    <span className="manual-latest-code" data-testid="text-latest-manual-note">{latestManualRequest.note}</span>
+                    <button
+                      type="button"
+                      className="invoice-copy-btn"
+                      aria-label="Copy payment note"
+                      onClick={() => void handleCopy('latestNote', latestManualRequest.note)}
+                      data-testid="button-copy-latest-note"
+                    >
+                      {copiedField === 'latestNote' ? <Check size={15} /> : <Copy size={15} />}
+                    </button>
+                  </div>
+                  <p className="manual-latest-sub">
+                    Expires {new Date(latestManualRequest.expiresAt).toLocaleTimeString()}
+                  </p>
+                </div>
+              )}
+
+              <div className="manual-requests-section" data-testid="list-manual-requests">
+                <h2 className="manual-requests-heading">Your pending requests</h2>
+                {isLoadingManual && manualRequests.length === 0 ? (
+                  <div className="manual-requests-empty">Loading requests...</div>
+                ) : manualRequests.length === 0 ? (
+                  <div className="manual-requests-empty">No Cash App or Chime deposit requests yet.</div>
+                ) : (
+                  <div className="manual-requests-list">
+                    {manualRequests.map((req) => (
+                      <div className="manual-request-row" key={req.id} data-testid={`manual-request-${req.note}`}>
+                        <span className="manual-request-info">
+                          <span>${req.amountUsd.toFixed(2)}</span>
+                          <span>·</span>
+                          <span>{req.method === 'cashapp' ? 'Cash App' : 'Chime'}</span>
+                          <span>·</span>
+                          <span>
+                            Note: <span className="manual-request-note">{req.note}</span>
+                          </span>
+                        </span>
+                        <span className="manual-request-right">
+                          <button
+                            type="button"
+                            className="invoice-inline-copy"
+                            aria-label={`Copy note ${req.note}`}
+                            onClick={() => void handleCopy(`note-${req.id}`, req.note)}
+                          >
+                            {copiedField === `note-${req.id}` ? <Check size={13} /> : <Copy size={13} />}
+                          </button>
+                          <span className={`manual-status-badge is-${req.status}`}>
+                            {req.status}
+                          </span>
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </section>
 
         {invoice && (

@@ -7,15 +7,10 @@
  */
 
 export interface CaptchaChallengeResponse {
-  /**
-     * Per-challenge identifier used to isolate concurrent browser tabs
-     * @pattern ^[a-f0-9]{24}$
-     */
+  /** @pattern ^[a-f0-9]{24}$ */
   challengeId: string;
-  /** Rendered challenge image; does not include the challenge answer as a separate value */
   imageSvg: string;
   /**
-     * Opaque encrypted challenge state required for verification
      * @minLength 1
      * @maxLength 512
      */

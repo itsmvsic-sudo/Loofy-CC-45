@@ -27,9 +27,9 @@ export const createCaptchaChallengeResponseVerificationTokenMax = 512;
 
 
 export const CreateCaptchaChallengeResponse = zod.object({
-  "challengeId": zod.string().regex(createCaptchaChallengeResponseChallengeIdRegExp).describe('Per-challenge identifier used to isolate concurrent browser tabs'),
-  "imageSvg": zod.string().describe('Rendered challenge image; does not include the challenge answer as a separate value'),
-  "verificationToken": zod.string().min(createCaptchaChallengeResponseVerificationTokenMin).max(createCaptchaChallengeResponseVerificationTokenMax).describe('Opaque encrypted challenge state required for verification')
+  "challengeId": zod.string().regex(createCaptchaChallengeResponseChallengeIdRegExp),
+  "imageSvg": zod.string(),
+  "verificationToken": zod.string().min(createCaptchaChallengeResponseVerificationTokenMin).max(createCaptchaChallengeResponseVerificationTokenMax)
 })
 
 
@@ -53,6 +53,190 @@ export const VerifyCaptchaChallengeBody = zod.object({
 
 export const VerifyCaptchaChallengeResponse = zod.object({
   "valid": zod.boolean()
+})
+
+
+/**
+ * @summary Load admin dashboard data
+ */
+export const GetAdminDataResponse = zod.object({
+  "stats": zod.object({
+  "openTickets": zod.int(),
+  "pendingApplications": zod.int(),
+  "availableCards": zod.int(),
+  "orders": zod.int(),
+  "orderRevenueUsd": zod.number(),
+  "unusedRedeemCodes": zod.int()
+}),
+  "tickets": zod.array(zod.object({
+  "id": zod.int(),
+  "userId": zod.string(),
+  "issueType": zod.string(),
+  "relatedType": zod.string(),
+  "relatedRef": zod.string().nullable(),
+  "subject": zod.string(),
+  "status": zod.string(),
+  "messageCount": zod.int(),
+  "attachmentsCount": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+})),
+  "applications": zod.array(zod.object({
+  "id": zod.int(),
+  "userId": zod.string(),
+  "role": zod.string(),
+  "message": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "bases": zod.array(zod.object({
+  "id": zod.int(),
+  "name": zod.string(),
+  "description": zod.string(),
+  "defaultPriceUsd": zod.number(),
+  "cardCount": zod.int(),
+  "availableCount": zod.int(),
+  "createdAt": zod.coerce.date()
+})),
+  "cards": zod.array(zod.object({
+  "id": zod.int(),
+  "base": zod.string(),
+  "serial": zod.string(),
+  "priceUsd": zod.number(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "orders": zod.array(zod.object({
+  "id": zod.int(),
+  "orderCode": zod.string(),
+  "userId": zod.string(),
+  "cardName": zod.string(),
+  "sku": zod.string(),
+  "brand": zod.string(),
+  "quantity": zod.int(),
+  "totalPriceUsd": zod.number(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "redeemCodes": zod.array(zod.object({
+  "id": zod.int(),
+  "code": zod.string(),
+  "amountUsd": zod.number(),
+  "redeemedBy": zod.string().nullable(),
+  "expiresAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date()
+})),
+  "settings": zod.object({
+  "cashapp": zod.string(),
+  "chime": zod.string()
+})
+})
+
+
+/**
+ * @summary Load a ticket and its conversation
+ */
+export const getAdminTicketPathTicketIdMin = 1;
+
+
+
+export const GetAdminTicketParams = zod.object({
+  "ticketId": zod.coerce.number().int().min(getAdminTicketPathTicketIdMin)
+})
+
+export const GetAdminTicketResponse = zod.object({
+  "ticket": zod.object({
+  "id": zod.int(),
+  "userId": zod.string(),
+  "issueType": zod.string(),
+  "relatedType": zod.string(),
+  "relatedRef": zod.string().nullable(),
+  "subject": zod.string(),
+  "status": zod.string(),
+  "messageCount": zod.int(),
+  "attachmentsCount": zod.int(),
+  "createdAt": zod.coerce.date(),
+  "updatedAt": zod.coerce.date()
+}),
+  "messages": zod.array(zod.object({
+  "id": zod.int(),
+  "senderRole": zod.string(),
+  "body": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
+  "attachments": zod.array(zod.object({
+  "name": zod.string(),
+  "dataUrl": zod.string()
+}))
+})
+
+
+/**
+ * @summary Perform an admin dashboard action
+ */
+export const performAdminActionBodyIdMin = 1;
+
+export const performAdminActionBodyMessageMax = 4000;
+
+export const performAdminActionBodyNameMax = 80;
+
+export const performAdminActionBodyDescriptionMax = 500;
+
+export const performAdminActionBodySerialsItemMax = 500;
+
+export const performAdminActionBodySerialsMax = 1000;
+
+export const performAdminActionBodyBaseMax = 80;
+
+export const performAdminActionBodyPriceUsdExclusiveMin = 0;
+export const performAdminActionBodyPriceUsdMax = 10000;
+
+export const performAdminActionBodyCashappMax = 120;
+
+export const performAdminActionBodyChimeMax = 120;
+
+export const performAdminActionBodyAmountUsdExclusiveMin = 0;
+export const performAdminActionBodyAmountUsdMax = 100000;
+
+export const performAdminActionBodyCountMin = 1;
+export const performAdminActionBodyCountMax = 100;
+
+export const performAdminActionBodyExpiresInDaysMin = 1;
+export const performAdminActionBodyExpiresInDaysMax = 3650;
+
+export const performAdminActionBodyCodeMax = 64;
+
+
+
+export const PerformAdminActionBody = zod.object({
+  "action": zod.enum(['reply_ticket', 'set_ticket_status', 'review_application', 'create_base', 'bulk_add_cards', 'delete_card', 'update_settings', 'create_redeem_codes', 'delete_redeem_code']),
+  "id": zod.int().min(performAdminActionBodyIdMin).optional(),
+  "status": zod.string().optional(),
+  "message": zod.string().max(performAdminActionBodyMessageMax).optional(),
+  "name": zod.string().max(performAdminActionBodyNameMax).optional(),
+  "description": zod.string().max(performAdminActionBodyDescriptionMax).optional(),
+  "serials": zod.array(zod.string().max(performAdminActionBodySerialsItemMax)).max(performAdminActionBodySerialsMax).optional(),
+  "base": zod.string().max(performAdminActionBodyBaseMax).optional(),
+  "priceUsd": zod.number().gt(performAdminActionBodyPriceUsdExclusiveMin).max(performAdminActionBodyPriceUsdMax).optional(),
+  "cashapp": zod.string().max(performAdminActionBodyCashappMax).optional(),
+  "chime": zod.string().max(performAdminActionBodyChimeMax).optional(),
+  "amountUsd": zod.number().gt(performAdminActionBodyAmountUsdExclusiveMin).max(performAdminActionBodyAmountUsdMax).optional(),
+  "count": zod.int().min(performAdminActionBodyCountMin).max(performAdminActionBodyCountMax).optional(),
+  "expiresInDays": zod.int().min(performAdminActionBodyExpiresInDaysMin).max(performAdminActionBodyExpiresInDaysMax).optional(),
+  "code": zod.string().max(performAdminActionBodyCodeMax).optional()
+})
+
+export const PerformAdminActionResponse = zod.object({
+  "ok": zod.boolean(),
+  "message": zod.string(),
+  "createdCodes": zod.array(zod.object({
+  "id": zod.int(),
+  "code": zod.string(),
+  "amountUsd": zod.number(),
+  "redeemedBy": zod.string().nullable(),
+  "expiresAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date()
+})).optional()
 })
 
 

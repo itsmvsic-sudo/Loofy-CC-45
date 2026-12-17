@@ -10,6 +10,7 @@ import ticketsRouter from "./tickets";
 import roleApplicationsRouter from "./roleApplications";
 import accountSettingsRouter from "./accountSettings";
 import giftCardsRouter from "./giftCards";
+import adminRouter from "./admin";
 
 const router: IRouter = Router();
 
@@ -24,5 +25,6 @@ router.use(ticketsRouter);
 router.use(roleApplicationsRouter);
 router.use(accountSettingsRouter);
 router.use(giftCardsRouter);
+router.use(adminRouter);
 
 export default router;

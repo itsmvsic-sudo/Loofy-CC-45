@@ -10,15 +10,10 @@ export interface HealthStatus {
 }
 
 export interface CaptchaChallengeResponse {
-  /**
-     * Per-challenge identifier used to isolate concurrent browser tabs
-     * @pattern ^[a-f0-9]{24}$
-     */
+  /** @pattern ^[a-f0-9]{24}$ */
   challengeId: string;
-  /** Rendered challenge image; does not include the challenge answer as a separate value */
   imageSvg: string;
   /**
-     * Opaque encrypted challenge state required for verification
      * @minLength 1
      * @maxLength 512
      */
@@ -46,5 +41,182 @@ export interface CaptchaVerificationResponse {
 
 export interface ApiError {
   error: string;
+}
+
+export interface AdminTicket {
+  id: number;
+  userId: string;
+  issueType: string;
+  relatedType: string;
+  /** @nullable */
+  relatedRef: string | null;
+  subject: string;
+  status: string;
+  messageCount: number;
+  attachmentsCount: number;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AdminMessage {
+  id: number;
+  senderRole: string;
+  body: string;
+  createdAt: string;
+}
+
+export type AdminTicketDetailAttachmentsItem = {
+  name: string;
+  dataUrl: string;
+};
+
+export interface AdminTicketDetail {
+  ticket: AdminTicket;
+  messages: AdminMessage[];
+  attachments: AdminTicketDetailAttachmentsItem[];
+}
+
+export interface AdminApplication {
+  id: number;
+  userId: string;
+  role: string;
+  message: string;
+  status: string;
+  createdAt: string;
+}
+
+export interface AdminBase {
+  id: number;
+  name: string;
+  description: string;
+  defaultPriceUsd: number;
+  cardCount: number;
+  availableCount: number;
+  createdAt: string;
+}
+
+export interface AdminCard {
+  id: number;
+  base: string;
+  serial: string;
+  priceUsd: number;
+  status: string;
+  createdAt: string;
+}
+
+export interface AdminOrder {
+  id: number;
+  orderCode: string;
+  userId: string;
+  cardName: string;
+  sku: string;
+  brand: string;
+  quantity: number;
+  totalPriceUsd: number;
+  status: string;
+  createdAt: string;
+}
+
+export interface AdminRedeemCode {
+  id: number;
+  code: string;
+  amountUsd: number;
+  /** @nullable */
+  redeemedBy: string | null;
+  /** @nullable */
+  expiresAt: string | null;
+  createdAt: string;
+}
+
+export interface AdminSettings {
+  cashapp: string;
+  chime: string;
+}
+
+export type AdminDataStats = {
+  openTickets: number;
+  pendingApplications: number;
+  availableCards: number;
+  orders: number;
+  orderRevenueUsd: number;
+  unusedRedeemCodes: number;
+};
+
+export interface AdminData {
+  stats: AdminDataStats;
+  tickets: AdminTicket[];
+  applications: AdminApplication[];
+  bases: AdminBase[];
+  cards: AdminCard[];
+  orders: AdminOrder[];
+  redeemCodes: AdminRedeemCode[];
+  settings: AdminSettings;
+}
+
+export type AdminActionInputAction = typeof AdminActionInputAction[keyof typeof AdminActionInputAction];
+
+
+export const AdminActionInputAction = {
+  reply_ticket: 'reply_ticket',
+  set_ticket_status: 'set_ticket_status',
+  review_application: 'review_application',
+  create_base: 'create_base',
+  bulk_add_cards: 'bulk_add_cards',
+  delete_card: 'delete_card',
+  update_settings: 'update_settings',
+  create_redeem_codes: 'create_redeem_codes',
+  delete_redeem_code: 'delete_redeem_code',
+} as const;
+
+export interface AdminActionInput {
+  action: AdminActionInputAction;
+  /** @minimum 1 */
+  id?: number;
+  status?: string;
+  /** @maxLength 4000 */
+  message?: string;
+  /** @maxLength 80 */
+  name?: string;
+  /** @maxLength 500 */
+  description?: string;
+  /**
+     * @maxItems 1000
+     * @items.maxLength 500
+     */
+  serials?: string[];
+  /** @maxLength 80 */
+  base?: string;
+  /**
+     * @maximum 10000
+     * @exclusiveMinimum 0
+     */
+  priceUsd?: number;
+  /** @maxLength 120 */
+  cashapp?: string;
+  /** @maxLength 120 */
+  chime?: string;
+  /**
+     * @maximum 100000
+     * @exclusiveMinimum 0
+     */
+  amountUsd?: number;
+  /**
+     * @minimum 1
+     * @maximum 100
+     */
+  count?: number;
+  /**
+     * @minimum 1
+     * @maximum 3650
+     */
+  expiresInDays?: number;
+  /** @maxLength 64 */
+  code?: string;
+}
+
+export interface AdminActionResult {
+  ok: boolean;
+  message: string;
+  createdCodes?: AdminRedeemCode[];
 }
 

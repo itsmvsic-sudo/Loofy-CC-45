@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { Router, type IRouter, type Request } from "express";
 import { getAuth } from "@clerk/express";
-import { and, desc, eq, lt } from "drizzle-orm";
+import { and, desc, eq, inArray, lt } from "drizzle-orm";
 import {
   db,
   depositsTable,
@@ -9,6 +9,7 @@ import {
   manualDepositRequestsTable,
   redeemCodesTable,
   referralRewardsTable,
+  siteSettingsTable,
   type Deposit,
   type ManualDepositRequest,
 } from "@workspace/db";
@@ -24,10 +25,15 @@ const MANUAL_REQUEST_TTL_MS = 30 * 60 * 1000;
 const CURRENCIES_CACHE_TTL_MS = 10 * 60 * 1000;
 const NOTE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
-function getManualRecipients() {
+async function getManualRecipients() {
+  const settings = await db
+    .select({ key: siteSettingsTable.key, value: siteSettingsTable.value })
+    .from(siteSettingsTable)
+    .where(inArray(siteSettingsTable.key, ["cashapp", "chime"]));
+  const settingsByKey = new Map(settings.map((row) => [row.key, row.value]));
   return {
-    cashapp: process.env.CASHAPP_RECIPIENT?.trim() || "Message @ihavecards on telegram for the tag",
-    chime: process.env.CHIME_RECIPIENT?.trim() || "$peeskiii7",
+    cashapp: settingsByKey.get("cashapp") ?? process.env.CASHAPP_RECIPIENT?.trim() ?? "Message support for the Cash App tag",
+    chime: settingsByKey.get("chime") ?? process.env.CHIME_RECIPIENT?.trim() ?? "",
   };
 }
 
@@ -701,7 +707,7 @@ router.get("/deposits/manual", async (req, res): Promise<void> => {
 
     res.json({
       requests: rows.map(serializeManualRequest),
-      recipients: getManualRecipients(),
+      recipients: await getManualRecipients(),
       minAmountUsd: MIN_DEPOSIT_USD,
       maxAmountUsd: MANUAL_MAX_DEPOSIT_USD,
     });
@@ -735,7 +741,7 @@ router.post("/deposits/manual", async (req, res): Promise<void> => {
   }
 
   const roundedUsd = Math.round(amountUsd * 100) / 100;
-  const recipients = getManualRecipients();
+  const recipients = await getManualRecipients();
   const recipient = recipients[method];
   const expiresAt = new Date(Date.now() + MANUAL_REQUEST_TTL_MS);
 

@@ -1,6 +1,5 @@
 openapi: 3.1.0
 info:
-  # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
   description: API specification
@@ -12,6 +11,8 @@ tags:
     description: Health operations
   - name: captcha
     description: Text CAPTCHA challenges for account flows
+  - name: admin
+    description: Admin-only support, inventory, orders, settings, and redeem code operations
 paths:
   /healthz:
     get:
@@ -62,6 +63,91 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /admin/data:
+    get:
+      operationId: getAdminData
+      tags: [admin]
+      summary: Load admin dashboard data
+      responses:
+        "200":
+          description: Dashboard data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminData"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Admin role required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /admin/tickets/{ticketId}:
+    get:
+      operationId: getAdminTicket
+      tags: [admin]
+      summary: Load a ticket and its conversation
+      parameters:
+        - name: ticketId
+          in: path
+          required: true
+          schema:
+            type: integer
+            minimum: 1
+      responses:
+        "200":
+          description: Ticket conversation
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminTicketDetail"
+        "404":
+          description: Ticket not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /admin/actions:
+    post:
+      operationId: performAdminAction
+      tags: [admin]
+      summary: Perform an admin dashboard action
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AdminActionInput"
+      responses:
+        "200":
+          description: Action completed
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminActionResult"
+        "201":
+          description: Resource created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminActionResult"
+        "400":
+          description: Invalid action or input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Admin role required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 components:
   schemas:
     HealthStatus:
@@ -69,27 +155,20 @@ components:
       properties:
         status:
           type: string
-      required:
-        - status
+      required: [status]
     CaptchaChallengeResponse:
       type: object
       properties:
         challengeId:
           type: string
           pattern: "^[a-f0-9]{24}$"
-          description: Per-challenge identifier used to isolate concurrent browser tabs
         imageSvg:
           type: string
-          description: Rendered challenge image; does not include the challenge answer as a separate value
         verificationToken:
           type: string
           minLength: 1
           maxLength: 512
-          description: Opaque encrypted challenge state required for verification
-      required:
-        - challengeId
-        - imageSvg
-        - verificationToken
+      required: [challengeId, imageSvg, verificationToken]
     CaptchaVerificationInput:
       type: object
       properties:
@@ -104,22 +183,168 @@ components:
           type: string
           minLength: 1
           maxLength: 512
-      required:
-        - challengeId
-        - code
-        - verificationToken
+      required: [challengeId, code, verificationToken]
     CaptchaVerificationResponse:
       type: object
       properties:
         valid:
           type: boolean
-      required:
-        - valid
+      required: [valid]
     ApiError:
       type: object
       properties:
         error:
           type: string
-      required:
-        - error
-
+      required: [error]
+    AdminTicket:
+      type: object
+      properties:
+        id: { type: integer }
+        userId: { type: string }
+        issueType: { type: string }
+        relatedType: { type: string }
+        relatedRef: { type: ["string", "null"] }
+        subject: { type: string }
+        status: { type: string }
+        messageCount: { type: integer }
+        attachmentsCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+      required: [id, userId, issueType, relatedType, relatedRef, subject, status, messageCount, attachmentsCount, createdAt, updatedAt]
+    AdminMessage:
+      type: object
+      properties:
+        id: { type: integer }
+        senderRole: { type: string }
+        body: { type: string }
+        createdAt: { type: string, format: date-time }
+      required: [id, senderRole, body, createdAt]
+    AdminTicketDetail:
+      type: object
+      properties:
+        ticket: { $ref: "#/components/schemas/AdminTicket" }
+        messages:
+          type: array
+          items: { $ref: "#/components/schemas/AdminMessage" }
+        attachments:
+          type: array
+          items:
+            type: object
+            properties:
+              name: { type: string }
+              dataUrl: { type: string }
+            required: [name, dataUrl]
+      required: [ticket, messages, attachments]
+    AdminApplication:
+      type: object
+      properties:
+        id: { type: integer }
+        userId: { type: string }
+        role: { type: string }
+        message: { type: string }
+        status: { type: string }
+        createdAt: { type: string, format: date-time }
+      required: [id, userId, role, message, status, createdAt]
+    AdminBase:
+      type: object
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        description: { type: string }
+        defaultPriceUsd: { type: number }
+        cardCount: { type: integer }
+        availableCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+      required: [id, name, description, defaultPriceUsd, cardCount, availableCount, createdAt]
+    AdminCard:
+      type: object
+      properties:
+        id: { type: integer }
+        base: { type: string }
+        serial: { type: string }
+        priceUsd: { type: number }
+        status: { type: string }
+        createdAt: { type: string, format: date-time }
+      required: [id, base, serial, priceUsd, status, createdAt]
+    AdminOrder:
+      type: object
+      properties:
+        id: { type: integer }
+        orderCode: { type: string }
+        userId: { type: string }
+        cardName: { type: string }
+        sku: { type: string }
+        brand: { type: string }
+        quantity: { type: integer }
+        totalPriceUsd: { type: number }
+        status: { type: string }
+        createdAt: { type: string, format: date-time }
+      required: [id, orderCode, userId, cardName, sku, brand, quantity, totalPriceUsd, status, createdAt]
+    AdminRedeemCode:
+      type: object
+      properties:
+        id: { type: integer }
+        code: { type: string }
+        amountUsd: { type: number }
+        redeemedBy: { type: ["string", "null"] }
+        expiresAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+      required: [id, code, amountUsd, redeemedBy, expiresAt, createdAt]
+    AdminSettings:
+      type: object
+      properties:
+        cashapp: { type: string }
+        chime: { type: string }
+      required: [cashapp, chime]
+    AdminData:
+      type: object
+      properties:
+        stats:
+          type: object
+          properties:
+            openTickets: { type: integer }
+            pendingApplications: { type: integer }
+            availableCards: { type: integer }
+            orders: { type: integer }
+            orderRevenueUsd: { type: number }
+            unusedRedeemCodes: { type: integer }
+          required: [openTickets, pendingApplications, availableCards, orders, orderRevenueUsd, unusedRedeemCodes]
+        tickets: { type: array, items: { $ref: "#/components/schemas/AdminTicket" } }
+        applications: { type: array, items: { $ref: "#/components/schemas/AdminApplication" } }
+        bases: { type: array, items: { $ref: "#/components/schemas/AdminBase" } }
+        cards: { type: array, items: { $ref: "#/components/schemas/AdminCard" } }
+        orders: { type: array, items: { $ref: "#/components/schemas/AdminOrder" } }
+        redeemCodes: { type: array, items: { $ref: "#/components/schemas/AdminRedeemCode" } }
+        settings: { $ref: "#/components/schemas/AdminSettings" }
+      required: [stats, tickets, applications, bases, cards, orders, redeemCodes, settings]
+    AdminActionInput:
+      type: object
+      properties:
+        action:
+          type: string
+          enum: [reply_ticket, set_ticket_status, review_application, create_base, bulk_add_cards, delete_card, update_settings, create_redeem_codes, delete_redeem_code]
+        id: { type: integer, minimum: 1 }
+        status: { type: string }
+        message: { type: string, maxLength: 4000 }
+        name: { type: string, maxLength: 80 }
+        description: { type: string, maxLength: 500 }
+        serials:
+          type: array
+          maxItems: 1000
+          items: { type: string, maxLength: 500 }
+        base: { type: string, maxLength: 80 }
+        priceUsd: { type: number, exclusiveMinimum: 0, maximum: 10000 }
+        cashapp: { type: string, maxLength: 120 }
+        chime: { type: string, maxLength: 120 }
+        amountUsd: { type: number, exclusiveMinimum: 0, maximum: 100000 }
+        count: { type: integer, minimum: 1, maximum: 100 }
+        expiresInDays: { type: integer, minimum: 1, maximum: 3650 }
+        code: { type: string, maxLength: 64 }
+      required: [action]
+    AdminActionResult:
+      type: object
+      properties:
+        ok: { type: boolean }
+        message: { type: string }
+        createdCodes: { type: array, items: { $ref: "#/components/schemas/AdminRedeemCode" } }
+      required: [ok, message]

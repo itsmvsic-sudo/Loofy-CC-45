@@ -68,6 +68,7 @@ import { ApplyRolesPage } from '@/components/account/ApplyRolesPage';
 import { AccountSettingsPage } from '@/components/account/AccountSettingsPage';
 import { MyDepositsPage } from '@/components/account/MyDepositsPage';
 import { BuyCardsPage } from '@/components/account/BuyCardsPage';
+import { AdminDashboard } from '@/components/admin/AdminDashboard';
 
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -252,6 +253,7 @@ function AccountPage() {
   const isSettingsPage = accountPath === '/account/settings';
   const isMyDepositsPage = accountPath === '/account/my-deposits';
   const isBuyCardsPage = accountPath === '/account/buy-cards';
+  const isAdminPage = accountPath === '/account/admin';
   const [balanceUsd, setBalanceUsd] = useState<number | null>(null);
   const [depositStats, setDepositStats] = useState<DepositStats | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -409,6 +411,9 @@ function AccountPage() {
       title: 'Account',
       items: [{ label: 'Account Settings', icon: Settings }],
     },
+    ...((user?.publicMetadata?.role === 'admin' || user?.publicMetadata?.admin === true)
+      ? [{ title: 'Administration', items: [{ label: 'Admin Dashboard', icon: Settings }] }]
+      : []),
   ];
 
   return (
@@ -481,6 +486,8 @@ function AccountPage() {
                                   ? '/account/apply-roles'
                                   : label === 'Account Settings'
                                     ? '/account/settings'
+                                      : label === 'Admin Dashboard'
+                                        ? '/account/admin'
                                     : null;
                 const active = isBuyCardsPage
                   ? label === 'Buy Cards'
@@ -504,6 +511,8 @@ function AccountPage() {
                                 ? label === 'Apply Seller / Reseller'
                                 : isSettingsPage
                                   ? label === 'Account Settings'
+                                  : isAdminPage
+                                    ? label === 'Admin Dashboard'
                                   : label === 'Home' && accountPath === '/account';
                 const testId = `nav-item-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 
@@ -648,6 +657,8 @@ function AccountPage() {
                                 ? 'Seller & Reseller'
                                 : isSettingsPage
                                   ? 'Account Management'
+                                    : isAdminPage
+                                      ? 'Admin Dashboard'
                                   : 'Home'}
             </div>
           </div>
@@ -749,6 +760,8 @@ function AccountPage() {
               <MyDepositsPage />
             ) : isBuyCardsPage ? (
               <BuyCardsPage balanceUsd={balanceUsd} onBalanceUpdated={() => void refreshSummary()} />
+            ) : isAdminPage ? (
+              <AdminDashboard />
             ) : (
               <HomeDashboard balanceUsd={balanceUsd} depositStats={depositStats} />
             )}
@@ -897,6 +910,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/account/tickets" component={AccountRoute} />
             <Route path="/account/apply-roles" component={AccountRoute} />
             <Route path="/account/settings" component={AccountRoute} />
+            <Route path="/account/admin" component={AccountRoute} />
             <Route path="/account/referral" component={AccountRoute} />
             <Route path="/account" component={AccountRoute} />
             <Route path="/forgot-password" component={ForgotPasswordShell} />

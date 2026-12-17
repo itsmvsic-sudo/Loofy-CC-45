@@ -35,5 +35,15 @@ export const cardBasesTable = pgTable("card_bases", {
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });
 
+export const cardInventoryTable = pgTable("card_inventory", {
+  id: serial("id").primaryKey(),
+  base: text("base").notNull(),
+  serial: text("serial").notNull().unique(),
+  priceUsd: numeric("price_usd", { precision: 12, scale: 2 }).notNull().default("0.60"),
+  status: text("status").notNull().default("available"),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+});
+
 export type SiteSetting = typeof siteSettingsTable.$inferSelect;
 export type CardBase = typeof cardBasesTable.$inferSelect;
+export type CardInventory = typeof cardInventoryTable.$inferSelect;

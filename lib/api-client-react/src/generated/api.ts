@@ -25,6 +25,10 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AdminActionInput,
+  AdminActionResult,
+  AdminData,
+  AdminTicketDetail,
   ApiError,
   CaptchaChallengeResponse,
   CaptchaVerificationInput,
@@ -335,5 +339,279 @@ export const useVerifyCaptchaChallenge = <TError = ErrorType<ApiError>,
         TContext
       > => {
       return useMutation(getVerifyCaptchaChallengeMutationOptions(options), queryClient);
+    }
+
+export const getGetAdminDataUrl = () => {
+
+
+
+
+  return `/api/admin/data`
+}
+
+/**
+ * @summary Load admin dashboard data
+ */
+export const getAdminData = async ( options?: Parameters<typeof customFetch>[1]): Promise<AdminData> => {
+
+  return customFetch<AdminData>(getGetAdminDataUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminDataQueryKey = () => {
+    return [
+    `/api/admin/data`
+    ] as const;
+    }
+
+
+export const getGetAdminDataQueryOptions = <TData = Awaited<ReturnType<typeof getAdminData>>, TError = ErrorType<ApiError>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminData>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminDataQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminData>>> = ({ signal }) => getAdminData({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminData>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAdminDataQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminData>>>
+export type GetAdminDataQueryError = ErrorType<ApiError>
+
+
+/** @summary Load admin dashboard data */
+export function useGetAdminData<TData = Awaited<ReturnType<typeof getAdminData>>, TError = ErrorType<ApiError>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminData>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminData>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminData>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Load admin dashboard data */
+export function useGetAdminData<TData = Awaited<ReturnType<typeof getAdminData>>, TError = ErrorType<ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminData>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminData>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminData>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Load admin dashboard data */
+export function useGetAdminData<TData = Awaited<ReturnType<typeof getAdminData>>, TError = ErrorType<ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminData>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Load admin dashboard data */
+export function useGetAdminData<TData = Awaited<ReturnType<typeof getAdminData>>, TError = ErrorType<ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminData>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAdminDataQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAdminTicketUrl = (ticketId: number,) => {
+
+
+
+
+  return `/api/admin/tickets/${ticketId}`
+}
+
+/**
+ * @summary Load a ticket and its conversation
+ */
+export const getAdminTicket = async (ticketId: number, options?: Parameters<typeof customFetch>[1]): Promise<AdminTicketDetail> => {
+
+  return customFetch<AdminTicketDetail>(getGetAdminTicketUrl(ticketId),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminTicketQueryKey = (ticketId: number,) => {
+    return [
+    `/api/admin/tickets/${ticketId}`
+    ] as const;
+    }
+
+
+export const getGetAdminTicketQueryOptions = <TData = Awaited<ReturnType<typeof getAdminTicket>>, TError = ErrorType<ApiError>>(ticketId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminTicket>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminTicketQueryKey(ticketId);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminTicket>>> = ({ signal }) => getAdminTicket(ticketId, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, enabled: ticketId !== null && ticketId !== undefined, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminTicket>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAdminTicketQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminTicket>>>
+export type GetAdminTicketQueryError = ErrorType<ApiError>
+
+
+/** @summary Load a ticket and its conversation */
+export function useGetAdminTicket<TData = Awaited<ReturnType<typeof getAdminTicket>>, TError = ErrorType<ApiError>>(
+ ticketId: number, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminTicket>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminTicket>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminTicket>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Load a ticket and its conversation */
+export function useGetAdminTicket<TData = Awaited<ReturnType<typeof getAdminTicket>>, TError = ErrorType<ApiError>>(
+ ticketId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminTicket>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminTicket>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminTicket>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Load a ticket and its conversation */
+export function useGetAdminTicket<TData = Awaited<ReturnType<typeof getAdminTicket>>, TError = ErrorType<ApiError>>(
+ ticketId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminTicket>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Load a ticket and its conversation */
+export function useGetAdminTicket<TData = Awaited<ReturnType<typeof getAdminTicket>>, TError = ErrorType<ApiError>>(
+ ticketId: number, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminTicket>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAdminTicketQueryOptions(ticketId,options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getPerformAdminActionUrl = () => {
+
+
+
+
+  return `/api/admin/actions`
+}
+
+/**
+ * @summary Perform an admin dashboard action
+ */
+export const performAdminAction = async (adminActionInput: AdminActionInput, options?: Parameters<typeof customFetch>[1]): Promise<AdminActionResult> => {
+
+  return customFetch<AdminActionResult>(getPerformAdminActionUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(adminActionInput)
+  }
+);}
+
+
+
+
+
+export const getPerformAdminActionMutationKey = () => ['performAdminAction'] as const;
+
+export const getPerformAdminActionMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof performAdminAction>>, TError,PerformAdminActionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof performAdminAction>>, TError,PerformAdminActionMutationVariables, TContext> => {
+
+const mutationKey = getPerformAdminActionMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof performAdminAction>>, PerformAdminActionMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  performAdminAction(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PerformAdminActionMutationResult = NonNullable<Awaited<ReturnType<typeof performAdminAction>>>
+    export type PerformAdminActionMutationBody = BodyType<AdminActionInput>
+    export type PerformAdminActionMutationError = ErrorType<ApiError>
+    export type PerformAdminActionMutationVariables = {data: BodyType<AdminActionInput>}
+
+    /** @summary Perform an admin dashboard action */
+export const usePerformAdminAction = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof performAdminAction>>, TError,PerformAdminActionMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof performAdminAction>>,
+        TError,
+        PerformAdminActionMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPerformAdminActionMutationOptions(options), queryClient);
     }
 

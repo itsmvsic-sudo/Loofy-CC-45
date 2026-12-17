@@ -479,16 +479,33 @@ async function ensureGiftCardsSeeded(): Promise<void> {
   await seedPromise;
 }
 
-function serializeGiftCard(row: GiftCard) {
+type PublicGiftCardRow = Pick<
+  GiftCard,
+  | "id"
+  | "sku"
+  | "bin"
+  | "issuer"
+  | "name"
+  | "brand"
+  | "cardType"
+  | "denominationUsd"
+  | "activationFeeUsd"
+  | "priceUsd"
+  | "region"
+  | "currency"
+  | "delivery"
+  | "base"
+  | "stock"
+  | "refundable"
+  | "description"
+>;
+
+function serializeGiftCard(row: PublicGiftCardRow) {
   return {
     id: row.id,
     sku: row.sku,
-    cardNumber: row.cardNumber,
     bin: row.bin,
     issuer: row.issuer,
-    city: row.city,
-    state: row.state,
-    zip: row.zip,
     name: cardsCopy(row.name),
     brand: row.brand,
     cardType: row.cardType,
@@ -594,7 +611,25 @@ router.get("/gift-cards", async (req, res): Promise<void> => {
     await ensureGiftCardsSeeded();
 
     const rows = await db
-      .select()
+      .select({
+        id: giftCardsTable.id,
+        sku: giftCardsTable.sku,
+        bin: giftCardsTable.bin,
+        issuer: giftCardsTable.issuer,
+        name: giftCardsTable.name,
+        brand: giftCardsTable.brand,
+        cardType: giftCardsTable.cardType,
+        denominationUsd: giftCardsTable.denominationUsd,
+        activationFeeUsd: giftCardsTable.activationFeeUsd,
+        priceUsd: giftCardsTable.priceUsd,
+        region: giftCardsTable.region,
+        currency: giftCardsTable.currency,
+        delivery: giftCardsTable.delivery,
+        base: giftCardsTable.base,
+        stock: giftCardsTable.stock,
+        refundable: giftCardsTable.refundable,
+        description: giftCardsTable.description,
+      })
       .from(giftCardsTable)
       .where(eq(giftCardsTable.isActive, true))
       .orderBy(asc(giftCardsTable.denominationUsd), asc(giftCardsTable.id));
@@ -610,7 +645,7 @@ router.get("/gift-cards", async (req, res): Promise<void> => {
       }))
       .sort((a, b) => a.name.localeCompare(b.name));
 
-    res.set("Cache-Control", "no-store, max-age=0");
+    res.set("Cache-Control", "private, no-store, max-age=0");
     res.json({
       cards: rows.map(serializeGiftCard),
       bases,
@@ -644,7 +679,7 @@ router.get("/gift-cards/orders", async (req, res): Promise<void> => {
       .orderBy(desc(giftCardOrdersTable.createdAt))
       .limit(100);
 
-    res.set("Cache-Control", "no-store, max-age=0");
+    res.set("Cache-Control", "private, no-store, max-age=0");
     res.json({
       orders: rows.map(({ order, base, bin }) => ({
         ...serializeOrder(order),

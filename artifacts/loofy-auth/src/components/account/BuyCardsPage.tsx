@@ -20,12 +20,8 @@ import {
 type GiftCardItem = {
   id: number;
   sku: string;
-  cardNumber: string;
   bin: string;
   issuer: string;
-  city: string;
-  state: string;
-  zip: string;
   name: string;
   brand: string;
   cardType: string;
@@ -62,26 +58,18 @@ type PurchaseOrder = {
 };
 
 type ColumnKey =
-  | 'cardNumber'
   | 'bin'
   | 'issuer'
   | 'brand'
   | 'cardType'
-  | 'city'
-  | 'state'
-  | 'zip'
   | 'region'
   | 'price';
 
 const ALL_COLUMNS: Array<{ key: ColumnKey; label: string }> = [
-  { key: 'cardNumber', label: 'Card Number' },
   { key: 'bin', label: 'BIN' },
   { key: 'issuer', label: 'Issuer' },
   { key: 'brand', label: 'Brand' },
   { key: 'cardType', label: 'Type' },
-  { key: 'city', label: 'City' },
-  { key: 'state', label: 'State' },
-  { key: 'zip', label: 'ZIP' },
   { key: 'region', label: 'Region' },
   { key: 'price', label: 'Price' },
 ];
@@ -110,8 +98,6 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
 
   const [isFiltersOpen, setIsFiltersOpen] = useState(false);
   const [regionFilter, setRegionFilter] = useState('ALL');
-  const [stateFilter, setStateFilter] = useState('ALL');
-  const [zipFilter, setZipFilter] = useState('');
   const [binFilter, setBinFilter] = useState('');
   const [brandFilter, setBrandFilter] = useState('ALL');
   const [issuerFilter, setIssuerFilter] = useState('ALL');
@@ -123,14 +109,10 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
 
   const [isColumnsMenuOpen, setIsColumnsMenuOpen] = useState(false);
   const [visibleColumns, setVisibleColumns] = useState<Record<ColumnKey, boolean>>({
-    cardNumber: true,
     bin: true,
     issuer: true,
     brand: true,
     cardType: true,
-    city: true,
-    state: true,
-    zip: true,
     region: true,
     price: true,
   });
@@ -217,10 +199,6 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
     return Array.from(new Set(cards.map((c) => c.issuer).filter(Boolean))).sort();
   }, [cards]);
 
-  const states = useMemo(() => {
-    return Array.from(new Set(cards.map((c) => c.state).filter(Boolean))).sort();
-  }, [cards]);
-
   const deliveries = useMemo(() => {
     return Array.from(new Set(cards.map((c) => c.delivery).filter(Boolean))).sort();
   }, [cards]);
@@ -232,7 +210,6 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
   const filteredCards = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const compactQ = q.replace(/\s+/g, '');
-    const zipQ = zipFilter.trim().toLowerCase().replace(/\s+/g, '');
     const binTokens = binFilter
       .split(',')
       .map((part) => part.trim().replace(/\s+/g, '').toLowerCase())
@@ -241,8 +218,6 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
     return cards.filter((card) => {
       if (selectedBase !== 'ALL' && card.base !== selectedBase) return false;
       if (regionFilter !== 'ALL' && card.region !== regionFilter) return false;
-      if (stateFilter !== 'ALL' && card.state !== stateFilter) return false;
-      if (zipQ && !card.zip.toLowerCase().replace(/\s+/g, '').includes(zipQ)) return false;
       if (binTokens.length > 0) {
         const cardBin = card.bin.toLowerCase();
         const matchesAnyBin = binTokens.some((token) => cardBin.startsWith(token) || cardBin.includes(token));
@@ -260,14 +235,8 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
       if (currencyFilter !== 'ALL' && card.currency !== currencyFilter) return false;
       if (!q) return true;
       return (
-        card.cardNumber.toLowerCase().includes(q) ||
-        card.cardNumber.replace(/\s+/g, '').toLowerCase().includes(compactQ) ||
         card.bin.toLowerCase().includes(compactQ) ||
         card.issuer.toLowerCase().includes(q) ||
-        card.city.toLowerCase().includes(q) ||
-        card.state.toLowerCase().includes(q) ||
-        card.zip.toLowerCase().includes(q) ||
-        card.zip.replace(/\s+/g, '').toLowerCase().includes(compactQ) ||
         card.name.toLowerCase().includes(q) ||
         card.sku.toLowerCase().includes(q) ||
         card.brand.toLowerCase().includes(q) ||
@@ -282,8 +251,6 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
     searchQuery,
     selectedBase,
     regionFilter,
-    stateFilter,
-    zipFilter,
     binFilter,
     brandFilter,
     issuerFilter,
@@ -296,8 +263,6 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
 
   const activeFilterCount =
     (regionFilter !== 'ALL' ? 1 : 0) +
-    (stateFilter !== 'ALL' ? 1 : 0) +
-    (zipFilter.trim() !== '' ? 1 : 0) +
     (binFilter.trim() !== '' ? 1 : 0) +
     (brandFilter !== 'ALL' ? 1 : 0) +
     (issuerFilter !== 'ALL' ? 1 : 0) +
@@ -309,8 +274,6 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
 
   const resetAllFilters = () => {
     setRegionFilter('ALL');
-    setStateFilter('ALL');
-    setZipFilter('');
     setBinFilter('');
     setBrandFilter('ALL');
     setIssuerFilter('ALL');
@@ -1245,7 +1208,7 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
           <input
             type="text"
             className="gc-search-input"
-            placeholder="Search card number, BIN, issuer, city, state, ZIP..."
+            placeholder="Search card, BIN, or issuer..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             data-testid="input-search-cards"
@@ -1350,7 +1313,7 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
 
             <div className="gc-drawer-body">
               <div className="gc-drawer-section">
-                <h3 className="gc-drawer-section-title">Location &amp; identifiers</h3>
+                <h3 className="gc-drawer-section-title">Region &amp; identifiers</h3>
 
                 <div className="gc-filter-field">
                   <label htmlFor="gc-region-filter">Country</label>
@@ -1368,37 +1331,6 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
                       </option>
                     ))}
                   </select>
-                </div>
-
-                <div className="gc-filter-field">
-                  <label htmlFor="gc-state-filter">State</label>
-                  <select
-                    id="gc-state-filter"
-                    className="gc-filter-select"
-                    value={stateFilter}
-                    onChange={(e) => setStateFilter(e.target.value)}
-                    data-testid="select-state-filter"
-                  >
-                    <option value="ALL">All states</option>
-                    {states.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div className="gc-filter-field">
-                  <label htmlFor="gc-zip-filter">ZIP</label>
-                  <input
-                    id="gc-zip-filter"
-                    type="text"
-                    className="gc-filter-input"
-                    placeholder="ZIP code"
-                    value={zipFilter}
-                    onChange={(e) => setZipFilter(e.target.value)}
-                    data-testid="input-zip-filter"
-                  />
                 </div>
 
                 <div className="gc-filter-field">
@@ -1640,14 +1572,10 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
                     onChange={toggleSelectAll}
                   />
                 </th>
-                {visibleColumns.cardNumber && <th>Card Number</th>}
                 {visibleColumns.bin && <th>BIN</th>}
                 {visibleColumns.issuer && <th>Issuer</th>}
                 {visibleColumns.brand && <th>Brand</th>}
                 {visibleColumns.cardType && <th>Type</th>}
-                {visibleColumns.city && <th>City</th>}
-                {visibleColumns.state && <th>State</th>}
-                {visibleColumns.zip && <th>ZIP</th>}
                 {visibleColumns.region && <th>Region</th>}
                 {visibleColumns.price && <th>Price</th>}
                 <th>Actions</th>
@@ -1682,11 +1610,6 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
                           onChange={() => toggleRow(card.id)}
                         />
                       </td>
-                      {visibleColumns.cardNumber && (
-                        <td className="gc-card-number" data-testid={`text-card-number-${card.sku}`}>
-                          {card.cardNumber}
-                        </td>
-                      )}
                       {visibleColumns.bin && (
                         <td data-testid={`text-card-bin-${card.sku}`}>
                           <span className="gc-bin">{card.bin}</span>
@@ -1707,19 +1630,6 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
                         </td>
                       )}
                       {visibleColumns.cardType && <td>{card.cardType}</td>}
-                      {visibleColumns.city && (
-                        <td data-testid={`text-card-city-${card.sku}`}>{card.city}</td>
-                      )}
-                      {visibleColumns.state && (
-                        <td data-testid={`text-card-state-${card.sku}`}>
-                          <span className="gc-tag-pill">{card.state}</span>
-                        </td>
-                      )}
-                      {visibleColumns.zip && (
-                        <td className="gc-card-number" data-testid={`text-card-zip-${card.sku}`}>
-                          {card.zip}
-                        </td>
-                      )}
                       {visibleColumns.region && <td>{card.region}</td>}
                       {visibleColumns.price && (
                         <td className="gc-price">{formatUsd(card.priceUsd)}</td>
@@ -1786,28 +1696,12 @@ export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps
             <p className="gc-modal-desc">{infoCard.description}</p>
             <div className="gc-detail-grid">
               <div className="gc-detail-item">
-                <small>Card Number</small>
-                <strong className="gc-card-number">{infoCard.cardNumber}</strong>
-              </div>
-              <div className="gc-detail-item">
                 <small>BIN</small>
                 <strong className="gc-num">{infoCard.bin}</strong>
               </div>
               <div className="gc-detail-item">
                 <small>Issuer</small>
                 <strong>{infoCard.issuer}</strong>
-              </div>
-              <div className="gc-detail-item">
-                <small>City</small>
-                <strong>{infoCard.city}</strong>
-              </div>
-              <div className="gc-detail-item">
-                <small>State</small>
-                <strong>{infoCard.state}</strong>
-              </div>
-              <div className="gc-detail-item">
-                <small>ZIP</small>
-                <strong className="gc-card-number">{infoCard.zip}</strong>
               </div>
               <div className="gc-detail-item">
                 <small>Network</small>

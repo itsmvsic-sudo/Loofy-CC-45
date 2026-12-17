@@ -9,4 +9,11 @@
 export interface AdminSettings {
   cashapp: string;
   chime: string;
+  applepay: string;
+  zelle: string;
+  /**
+     * @minimum 0.01
+     * @maximum 10000
+     */
+  minAmountUsd: number;
 }

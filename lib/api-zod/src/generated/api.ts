@@ -57,8 +57,71 @@ export const VerifyCaptchaChallengeResponse = zod.object({
 
 
 /**
+ * @summary Load the current customer's manual deposit requests and instructions
+ */
+export const getManualDepositRequestsResponseMinAmountUsdMin = 0.01;
+
+export const getManualDepositRequestsResponseMaxAmountUsdMax = 10000;
+
+
+
+export const GetManualDepositRequestsResponse = zod.object({
+  "requests": zod.array(zod.object({
+  "id": zod.int(),
+  "method": zod.enum(['cashapp', 'chime', 'applepay', 'zelle']),
+  "amountUsd": zod.number(),
+  "note": zod.string(),
+  "recipient": zod.string(),
+  "status": zod.string(),
+  "expiresAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date()
+})),
+  "recipients": zod.object({
+  "cashapp": zod.string(),
+  "chime": zod.string(),
+  "applepay": zod.string(),
+  "zelle": zod.string()
+}),
+  "minAmountUsd": zod.number().min(getManualDepositRequestsResponseMinAmountUsdMin),
+  "maxAmountUsd": zod.number().max(getManualDepositRequestsResponseMaxAmountUsdMax)
+})
+
+
+/**
+ * @summary Create a manual deposit request
+ */
+export const createManualDepositRequestBodyAmountUsdExclusiveMin = 0;
+export const createManualDepositRequestBodyAmountUsdMax = 10000;
+
+
+
+export const CreateManualDepositRequestBody = zod.object({
+  "method": zod.enum(['cashapp', 'chime', 'applepay', 'zelle']),
+  "amountUsd": zod.number().gt(createManualDepositRequestBodyAmountUsdExclusiveMin).max(createManualDepositRequestBodyAmountUsdMax)
+})
+
+export const CreateManualDepositRequestResponse = zod.object({
+  "request": zod.object({
+  "id": zod.int(),
+  "method": zod.enum(['cashapp', 'chime', 'applepay', 'zelle']),
+  "amountUsd": zod.number(),
+  "note": zod.string(),
+  "recipient": zod.string(),
+  "status": zod.string(),
+  "expiresAt": zod.coerce.date().nullable(),
+  "createdAt": zod.coerce.date()
+})
+})
+
+
+/**
  * @summary Load admin dashboard data
  */
+export const getAdminDataResponseSettingsMinAmountUsdMin = 0.01;
+export const getAdminDataResponseSettingsMinAmountUsdMax = 10000;
+
+
+
 export const GetAdminDataResponse = zod.object({
   "stats": zod.object({
   "openTickets": zod.int(),
@@ -126,9 +189,22 @@ export const GetAdminDataResponse = zod.object({
   "expiresAt": zod.coerce.date().nullable(),
   "createdAt": zod.coerce.date()
 })),
+  "manualRequests": zod.array(zod.object({
+  "id": zod.int(),
+  "userId": zod.string(),
+  "method": zod.enum(['cashapp', 'chime', 'applepay', 'zelle']),
+  "amountUsd": zod.number(),
+  "note": zod.string(),
+  "recipient": zod.string(),
+  "status": zod.string(),
+  "createdAt": zod.coerce.date()
+})),
   "settings": zod.object({
   "cashapp": zod.string(),
-  "chime": zod.string()
+  "chime": zod.string(),
+  "applepay": zod.string(),
+  "zelle": zod.string(),
+  "minAmountUsd": zod.number().min(getAdminDataResponseSettingsMinAmountUsdMin).max(getAdminDataResponseSettingsMinAmountUsdMax)
 })
 })
 
@@ -191,9 +267,16 @@ export const performAdminActionBodyBaseMax = 80;
 export const performAdminActionBodyPriceUsdExclusiveMin = 0;
 export const performAdminActionBodyPriceUsdMax = 10000;
 
-export const performAdminActionBodyCashappMax = 120;
+export const performAdminActionBodyCashappMax = 255;
 
-export const performAdminActionBodyChimeMax = 120;
+export const performAdminActionBodyChimeMax = 255;
+
+export const performAdminActionBodyApplepayMax = 255;
+
+export const performAdminActionBodyZelleMax = 255;
+
+export const performAdminActionBodyMinAmountUsdExclusiveMin = 0;
+export const performAdminActionBodyMinAmountUsdMax = 10000;
 
 export const performAdminActionBodyAmountUsdExclusiveMin = 0;
 export const performAdminActionBodyAmountUsdMax = 100000;
@@ -209,7 +292,7 @@ export const performAdminActionBodyCodeMax = 64;
 
 
 export const PerformAdminActionBody = zod.object({
-  "action": zod.enum(['reply_ticket', 'set_ticket_status', 'review_application', 'create_base', 'bulk_add_cards', 'delete_card', 'update_settings', 'create_redeem_codes', 'delete_redeem_code']),
+  "action": zod.enum(['reply_ticket', 'set_ticket_status', 'review_application', 'review_manual_deposit', 'create_base', 'bulk_add_cards', 'delete_card', 'update_settings', 'create_redeem_codes', 'delete_redeem_code']),
   "id": zod.int().min(performAdminActionBodyIdMin).optional(),
   "status": zod.string().optional(),
   "message": zod.string().max(performAdminActionBodyMessageMax).optional(),
@@ -220,6 +303,9 @@ export const PerformAdminActionBody = zod.object({
   "priceUsd": zod.number().gt(performAdminActionBodyPriceUsdExclusiveMin).max(performAdminActionBodyPriceUsdMax).optional(),
   "cashapp": zod.string().max(performAdminActionBodyCashappMax).optional(),
   "chime": zod.string().max(performAdminActionBodyChimeMax).optional(),
+  "applepay": zod.string().max(performAdminActionBodyApplepayMax).optional(),
+  "zelle": zod.string().max(performAdminActionBodyZelleMax).optional(),
+  "minAmountUsd": zod.number().gt(performAdminActionBodyMinAmountUsdExclusiveMin).max(performAdminActionBodyMinAmountUsdMax).optional(),
   "amountUsd": zod.number().gt(performAdminActionBodyAmountUsdExclusiveMin).max(performAdminActionBodyAmountUsdMax).optional(),
   "count": zod.int().min(performAdminActionBodyCountMin).max(performAdminActionBodyCountMax).optional(),
   "expiresInDays": zod.int().min(performAdminActionBodyExpiresInDaysMin).max(performAdminActionBodyExpiresInDaysMax).optional(),

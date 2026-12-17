@@ -1,7 +1,7 @@
 import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
 import { Router, type IRouter, type Request } from "express";
 import { getAuth } from "@clerk/express";
-import { and, desc, eq, inArray, lt } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import {
   db,
   depositsTable,
@@ -18,23 +18,46 @@ import { creditReferralRewardIfEligible } from "./referrals";
 const router: IRouter = Router();
 
 const NOWPAYMENTS_BASE_URL = "https://api.nowpayments.io/v1";
-const MIN_DEPOSIT_USD = 15;
+const DEFAULT_MIN_DEPOSIT_USD = 15;
 const MAX_DEPOSIT_USD = 100000;
 const MANUAL_MAX_DEPOSIT_USD = 10000;
-const MANUAL_REQUEST_TTL_MS = 30 * 60 * 1000;
 const CURRENCIES_CACHE_TTL_MS = 10 * 60 * 1000;
 const NOTE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+async function getMinimumDepositUsd(): Promise<number> {
+  const [setting] = await db
+    .select({ value: siteSettingsTable.value })
+    .from(siteSettingsTable)
+    .where(eq(siteSettingsTable.key, "min_deposit_usd"))
+    .limit(1);
+  const configured = Number(setting?.value);
+  return Number.isFinite(configured) && configured >= 0.01 && configured <= MANUAL_MAX_DEPOSIT_USD
+    ? Math.round(configured * 100) / 100
+    : DEFAULT_MIN_DEPOSIT_USD;
+}
 
 async function getManualRecipients() {
   const settings = await db
     .select({ key: siteSettingsTable.key, value: siteSettingsTable.value })
     .from(siteSettingsTable)
-    .where(inArray(siteSettingsTable.key, ["cashapp", "chime"]));
+    .where(inArray(siteSettingsTable.key, ["cashapp", "chime", "applepay", "zelle"]));
   const settingsByKey = new Map(settings.map((row) => [row.key, row.value]));
   return {
     cashapp: settingsByKey.get("cashapp") ?? process.env.CASHAPP_RECIPIENT?.trim() ?? "Message support for the Cash App tag",
     chime: settingsByKey.get("chime") ?? process.env.CHIME_RECIPIENT?.trim() ?? "",
+    applepay: settingsByKey.get("applepay") ?? process.env.APPLE_PAY_RECIPIENT?.trim() ?? "",
+    zelle: settingsByKey.get("zelle") ?? process.env.ZELLE_RECIPIENT?.trim() ?? "",
   };
+}
+
+function manualMethodLabel(method: string): string {
+  switch (method) {
+    case "cashapp": return "Cash App";
+    case "chime": return "Chime";
+    case "applepay": return "Apple Pay";
+    case "zelle": return "Zelle";
+    default: return method;
+  }
 }
 
 function generateDepositNote(): string {
@@ -43,15 +66,15 @@ function generateDepositNote(): string {
 
 function serializeManualRequest(row: ManualDepositRequest) {
   const effectiveStatus =
-    row.status === "pending" && row.expiresAt.getTime() <= Date.now() ? "expired" : row.status;
+    row.status;
   return {
     id: row.id,
-    method: row.method as "cashapp" | "chime",
+    method: row.method as "cashapp" | "chime" | "applepay" | "zelle",
     amountUsd: Number(row.amountUsd),
     note: row.note,
     recipient: row.recipient,
     status: effectiveStatus,
-    expiresAt: row.expiresAt.toISOString(),
+    expiresAt: row.expiresAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }
@@ -324,18 +347,6 @@ router.get("/account/summary", async (req, res): Promise<void> => {
   }
 
   try {
-    const now = new Date();
-    await db
-      .update(manualDepositRequestsTable)
-      .set({ status: "expired", updatedAt: now })
-      .where(
-        and(
-          eq(manualDepositRequestsTable.userId, userId),
-          eq(manualDepositRequestsTable.status, "pending"),
-          lt(manualDepositRequestsTable.expiresAt, now),
-        ),
-      );
-
     const [cryptoRows, manualRows, redeemedRows, referralRewardRows, giftCardOrderRows] = await Promise.all([
       db.select().from(depositsTable).where(eq(depositsTable.userId, userId)),
       db.select().from(manualDepositRequestsTable).where(eq(manualDepositRequestsTable.userId, userId)),
@@ -414,9 +425,10 @@ router.get("/deposits/currencies", async (req, res): Promise<void> => {
     return;
   }
 
+  const minimumDepositUsd = await getMinimumDepositUsd();
   try {
     const coins = await fetchCoinGroups(apiKey);
-    res.json({ coins, minDepositUsd: MIN_DEPOSIT_USD });
+    res.json({ coins, minDepositUsd: minimumDepositUsd });
   } catch (err) {
     req.log.error({ err }, "Failed to fetch NOWPayments currencies");
     res.status(502).json({ error: "Unable to load cryptocurrencies from NOWPayments." });
@@ -436,24 +448,25 @@ router.get("/deposits/min-amount", async (req, res): Promise<void> => {
     return;
   }
 
+  const minimumDepositUsd = await getMinimumDepositUsd();
   try {
     const url = `${NOWPAYMENTS_BASE_URL}/min-amount?currency_from=${encodeURIComponent(currency)}&currency_to=${encodeURIComponent(currency)}&fiat_equivalent=usd`;
     const npRes = await fetch(url, { headers: { "x-api-key": apiKey } });
     if (!npRes.ok) {
-      res.json({ minAmountUsd: MIN_DEPOSIT_USD, minAmountCrypto: null });
+      res.json({ minAmountUsd: minimumDepositUsd, minAmountCrypto: null });
       return;
     }
     const data = (await npRes.json()) as { min_amount?: number; fiat_equivalent?: number };
     const fiatMin = typeof data.fiat_equivalent === "number" && Number.isFinite(data.fiat_equivalent)
       ? Math.ceil(data.fiat_equivalent * 100) / 100
-      : MIN_DEPOSIT_USD;
+      : minimumDepositUsd;
     res.json({
-      minAmountUsd: Math.max(MIN_DEPOSIT_USD, fiatMin),
+      minAmountUsd: Math.max(minimumDepositUsd, fiatMin),
       minAmountCrypto: typeof data.min_amount === "number" ? data.min_amount : null,
     });
   } catch (err) {
     req.log.warn({ err, currency }, "Failed to fetch NOWPayments min-amount");
-    res.json({ minAmountUsd: MIN_DEPOSIT_USD, minAmountCrypto: null });
+    res.json({ minAmountUsd: minimumDepositUsd, minAmountCrypto: null });
   }
 });
 
@@ -511,8 +524,22 @@ router.post("/deposits", async (req, res): Promise<void> => {
     return;
   }
 
-  if (!Number.isFinite(amountUsd) || amountUsd < MIN_DEPOSIT_USD || amountUsd > MAX_DEPOSIT_USD) {
-    res.status(400).json({ error: `Deposit amount must be between $${MIN_DEPOSIT_USD.toFixed(2)} and $${MAX_DEPOSIT_USD.toLocaleString()}.` });
+  const minimumDepositUsd = await getMinimumDepositUsd();
+  let effectiveMinimumUsd = minimumDepositUsd;
+  try {
+    const minimumUrl = `${NOWPAYMENTS_BASE_URL}/min-amount?currency_from=${encodeURIComponent(payCurrency)}&currency_to=${encodeURIComponent(payCurrency)}&fiat_equivalent=usd`;
+    const minimumRes = await fetch(minimumUrl, { headers: { "x-api-key": apiKey } });
+    if (minimumRes.ok) {
+      const minimumData = await minimumRes.json() as { fiat_equivalent?: number };
+      if (typeof minimumData.fiat_equivalent === "number" && Number.isFinite(minimumData.fiat_equivalent)) {
+        effectiveMinimumUsd = Math.max(effectiveMinimumUsd, Math.ceil(minimumData.fiat_equivalent * 100) / 100);
+      }
+    }
+  } catch (err) {
+    req.log.warn({ err, payCurrency }, "Failed to verify NOWPayments minimum before deposit creation");
+  }
+  if (!Number.isFinite(amountUsd) || amountUsd < effectiveMinimumUsd || amountUsd > MAX_DEPOSIT_USD) {
+    res.status(400).json({ error: `Deposit amount must be between $${effectiveMinimumUsd.toFixed(2)} and $${MAX_DEPOSIT_USD.toLocaleString()}.` });
     return;
   }
 
@@ -601,18 +628,6 @@ router.get("/deposits/history", async (req, res): Promise<void> => {
   }
 
   try {
-    const now = new Date();
-    await db
-      .update(manualDepositRequestsTable)
-      .set({ status: "expired", updatedAt: now })
-      .where(
-        and(
-          eq(manualDepositRequestsTable.userId, userId),
-          eq(manualDepositRequestsTable.status, "pending"),
-          lt(manualDepositRequestsTable.expiresAt, now),
-        ),
-      );
-
     const [cryptoRows, manualRows] = await Promise.all([
       db
         .select()
@@ -635,9 +650,10 @@ router.get("/deposits/history", async (req, res): Promise<void> => {
       return "pending";
     };
 
-    const normalizeManualStatus = (s: string): "paid" | "pending" | "expired" => {
+    const normalizeManualStatus = (s: string): "paid" | "pending" | "expired" | "rejected" => {
       if (s === "completed") return "paid";
       if (s === "expired") return "expired";
+      if (s === "rejected") return "rejected";
       return "pending";
     };
 
@@ -654,16 +670,14 @@ router.get("/deposits/history", async (req, res): Promise<void> => {
         createdAt: row.createdAt.toISOString(),
       })),
       ...manualRows.map((row) => {
-        const effStatus =
-          row.status === "pending" && row.expiresAt.getTime() <= Date.now() ? "expired" : row.status;
         return {
           id: `manual-${row.id}`,
           orderId: `manual-${row.method}-${row.note}`,
           depositId: row.note,
-          method: row.method === "cashapp" ? "Cash App" : "Chime",
+          method: manualMethodLabel(row.method),
           amountUsd: Number(row.amountUsd),
-          status: normalizeManualStatus(effStatus),
-          rawStatus: effStatus,
+          status: normalizeManualStatus(row.status),
+          rawStatus: row.status,
           transactionId: row.note,
           createdAt: row.createdAt.toISOString(),
         };
@@ -686,18 +700,6 @@ router.get("/deposits/manual", async (req, res): Promise<void> => {
   }
 
   try {
-    const now = new Date();
-    await db
-      .update(manualDepositRequestsTable)
-      .set({ status: "expired", updatedAt: now })
-      .where(
-        and(
-          eq(manualDepositRequestsTable.userId, userId),
-          eq(manualDepositRequestsTable.status, "pending"),
-          lt(manualDepositRequestsTable.expiresAt, now),
-        ),
-      );
-
     const rows = await db
       .select()
       .from(manualDepositRequestsTable)
@@ -708,7 +710,7 @@ router.get("/deposits/manual", async (req, res): Promise<void> => {
     res.json({
       requests: rows.map(serializeManualRequest),
       recipients: await getManualRecipients(),
-      minAmountUsd: MIN_DEPOSIT_USD,
+      minAmountUsd: await getMinimumDepositUsd(),
       maxAmountUsd: MANUAL_MAX_DEPOSIT_USD,
     });
   } catch (err) {
@@ -725,17 +727,20 @@ router.post("/deposits/manual", async (req, res): Promise<void> => {
   }
 
   const body = (req.body ?? {}) as Record<string, unknown>;
-  const method = body.method === "cashapp" || body.method === "chime" ? body.method : null;
+  const method = ["cashapp", "chime", "applepay", "zelle"].includes(String(body.method))
+    ? String(body.method) as "cashapp" | "chime" | "applepay" | "zelle"
+    : null;
   const amountUsd = Number(body.amountUsd);
 
   if (!method) {
-    res.status(400).json({ error: "Select Cash App or Chime." });
+    res.status(400).json({ error: "Select a valid deposit method." });
     return;
   }
 
-  if (!Number.isFinite(amountUsd) || amountUsd < MIN_DEPOSIT_USD || amountUsd > MANUAL_MAX_DEPOSIT_USD) {
+  const minimumDepositUsd = await getMinimumDepositUsd();
+  if (!Number.isFinite(amountUsd) || amountUsd < minimumDepositUsd || amountUsd > MANUAL_MAX_DEPOSIT_USD) {
     res.status(400).json({
-      error: `Deposit amount must be between $${MIN_DEPOSIT_USD} and $${MANUAL_MAX_DEPOSIT_USD}.`,
+      error: `Deposit amount must be between $${minimumDepositUsd.toFixed(2)} and $${MANUAL_MAX_DEPOSIT_USD}.`,
     });
     return;
   }
@@ -743,7 +748,10 @@ router.post("/deposits/manual", async (req, res): Promise<void> => {
   const roundedUsd = Math.round(amountUsd * 100) / 100;
   const recipients = await getManualRecipients();
   const recipient = recipients[method];
-  const expiresAt = new Date(Date.now() + MANUAL_REQUEST_TTL_MS);
+  if (!recipient) {
+    res.status(400).json({ error: `${manualMethodLabel(method)} deposits are not currently configured.` });
+    return;
+  }
 
   try {
     let inserted: ManualDepositRequest | undefined;
@@ -759,7 +767,7 @@ router.post("/deposits/manual", async (req, res): Promise<void> => {
             note,
             recipient,
             status: "pending",
-            expiresAt,
+            expiresAt: null,
           })
           .returning();
         inserted = rows[0];

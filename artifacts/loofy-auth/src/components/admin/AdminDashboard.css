@@ -226,7 +226,7 @@
 .loofy-base-card > p { min-height: 25px; margin: 0; color: #77847d; font-size: 9px; line-height: 1.45; }
 .loofy-base-metrics { display: flex; justify-content: space-between; gap: 6px; margin-top: 11px; border-top: 1px solid #29322e; padding-top: 9px; color: #77847d; font-size: 8px; }
 .loofy-base-metrics b { color: #cad6cf; font-size: 10px; }
-.loofy-settings-form { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)) auto; align-items: end; gap: 10px; }
+.loofy-settings-form { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); align-items: end; gap: 10px; }
 .loofy-settings-form .loofy-button { min-height: 33px; }
 .loofy-code-form { display: grid; grid-template-columns: minmax(120px,1fr) minmax(90px,.6fr) minmax(130px,1fr) auto; align-items: end; gap: 10px; }
 .loofy-code-value { color: #bce4cf !important; font-family: 'Spline Sans Mono',monospace; font-size: 10px !important; letter-spacing: .025em; }

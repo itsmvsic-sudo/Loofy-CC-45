@@ -30,10 +30,19 @@ export interface AdminActionInput {
      * @exclusiveMinimum 0
      */
   priceUsd?: number;
-  /** @maxLength 120 */
+  /** @maxLength 255 */
   cashapp?: string;
-  /** @maxLength 120 */
+  /** @maxLength 255 */
   chime?: string;
+  /** @maxLength 255 */
+  applepay?: string;
+  /** @maxLength 255 */
+  zelle?: string;
+  /**
+     * @maximum 10000
+     * @exclusiveMinimum 0
+     */
+  minAmountUsd?: number;
   /**
      * @maximum 100000
      * @exclusiveMinimum 0

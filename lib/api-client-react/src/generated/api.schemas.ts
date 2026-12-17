@@ -131,6 +131,95 @@ export interface AdminRedeemCode {
 export interface AdminSettings {
   cashapp: string;
   chime: string;
+  applepay: string;
+  zelle: string;
+  /**
+     * @minimum 0.01
+     * @maximum 10000
+     */
+  minAmountUsd: number;
+}
+
+export interface ManualDepositRecipients {
+  cashapp: string;
+  chime: string;
+  applepay: string;
+  zelle: string;
+}
+
+export type ManualDepositRequestMethod = typeof ManualDepositRequestMethod[keyof typeof ManualDepositRequestMethod];
+
+
+export const ManualDepositRequestMethod = {
+  cashapp: 'cashapp',
+  chime: 'chime',
+  applepay: 'applepay',
+  zelle: 'zelle',
+} as const;
+
+export interface ManualDepositRequest {
+  id: number;
+  method: ManualDepositRequestMethod;
+  amountUsd: number;
+  note: string;
+  recipient: string;
+  status: string;
+  /** @nullable */
+  expiresAt: string | null;
+  createdAt: string;
+}
+
+export type ManualDepositInputMethod = typeof ManualDepositInputMethod[keyof typeof ManualDepositInputMethod];
+
+
+export const ManualDepositInputMethod = {
+  cashapp: 'cashapp',
+  chime: 'chime',
+  applepay: 'applepay',
+  zelle: 'zelle',
+} as const;
+
+export interface ManualDepositInput {
+  method: ManualDepositInputMethod;
+  /**
+     * @maximum 10000
+     * @exclusiveMinimum 0
+     */
+  amountUsd: number;
+}
+
+export interface ManualDepositListResponse {
+  requests: ManualDepositRequest[];
+  recipients: ManualDepositRecipients;
+  /** @minimum 0.01 */
+  minAmountUsd: number;
+  /** @maximum 10000 */
+  maxAmountUsd: number;
+}
+
+export interface ManualDepositCreatedResponse {
+  request: ManualDepositRequest;
+}
+
+export type AdminManualDepositMethod = typeof AdminManualDepositMethod[keyof typeof AdminManualDepositMethod];
+
+
+export const AdminManualDepositMethod = {
+  cashapp: 'cashapp',
+  chime: 'chime',
+  applepay: 'applepay',
+  zelle: 'zelle',
+} as const;
+
+export interface AdminManualDeposit {
+  id: number;
+  userId: string;
+  method: AdminManualDepositMethod;
+  amountUsd: number;
+  note: string;
+  recipient: string;
+  status: string;
+  createdAt: string;
 }
 
 export type AdminDataStats = {
@@ -150,6 +239,7 @@ export interface AdminData {
   cards: AdminCard[];
   orders: AdminOrder[];
   redeemCodes: AdminRedeemCode[];
+  manualRequests: AdminManualDeposit[];
   settings: AdminSettings;
 }
 
@@ -160,6 +250,7 @@ export const AdminActionInputAction = {
   reply_ticket: 'reply_ticket',
   set_ticket_status: 'set_ticket_status',
   review_application: 'review_application',
+  review_manual_deposit: 'review_manual_deposit',
   create_base: 'create_base',
   bulk_add_cards: 'bulk_add_cards',
   delete_card: 'delete_card',
@@ -191,10 +282,19 @@ export interface AdminActionInput {
      * @exclusiveMinimum 0
      */
   priceUsd?: number;
-  /** @maxLength 120 */
+  /** @maxLength 255 */
   cashapp?: string;
-  /** @maxLength 120 */
+  /** @maxLength 255 */
   chime?: string;
+  /** @maxLength 255 */
+  applepay?: string;
+  /** @maxLength 255 */
+  zelle?: string;
+  /**
+     * @maximum 10000
+     * @exclusiveMinimum 0
+     */
+  minAmountUsd?: number;
   /**
      * @maximum 100000
      * @exclusiveMinimum 0

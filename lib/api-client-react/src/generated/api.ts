@@ -33,7 +33,10 @@ import type {
   CaptchaChallengeResponse,
   CaptchaVerificationInput,
   CaptchaVerificationResponse,
-  HealthStatus
+  HealthStatus,
+  ManualDepositCreatedResponse,
+  ManualDepositInput,
+  ManualDepositListResponse
 } from './api.schemas';
 
 import { customFetch } from '../custom-fetch';
@@ -339,6 +342,179 @@ export const useVerifyCaptchaChallenge = <TError = ErrorType<ApiError>,
         TContext
       > => {
       return useMutation(getVerifyCaptchaChallengeMutationOptions(options), queryClient);
+    }
+
+export const getGetManualDepositRequestsUrl = () => {
+
+
+
+
+  return `/api/deposits/manual`
+}
+
+/**
+ * @summary Load the current customer's manual deposit requests and instructions
+ */
+export const getManualDepositRequests = async ( options?: Parameters<typeof customFetch>[1]): Promise<ManualDepositListResponse> => {
+
+  return customFetch<ManualDepositListResponse>(getGetManualDepositRequestsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetManualDepositRequestsQueryKey = () => {
+    return [
+    `/api/deposits/manual`
+    ] as const;
+    }
+
+
+export const getGetManualDepositRequestsQueryOptions = <TData = Awaited<ReturnType<typeof getManualDepositRequests>>, TError = ErrorType<ApiError>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getManualDepositRequests>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetManualDepositRequestsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getManualDepositRequests>>> = ({ signal }) => getManualDepositRequests({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getManualDepositRequests>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetManualDepositRequestsQueryResult = NonNullable<Awaited<ReturnType<typeof getManualDepositRequests>>>
+export type GetManualDepositRequestsQueryError = ErrorType<ApiError>
+
+
+/** @summary Load the current customer's manual deposit requests and instructions */
+export function useGetManualDepositRequests<TData = Awaited<ReturnType<typeof getManualDepositRequests>>, TError = ErrorType<ApiError>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getManualDepositRequests>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getManualDepositRequests>>,
+          TError,
+          Awaited<ReturnType<typeof getManualDepositRequests>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Load the current customer's manual deposit requests and instructions */
+export function useGetManualDepositRequests<TData = Awaited<ReturnType<typeof getManualDepositRequests>>, TError = ErrorType<ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getManualDepositRequests>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getManualDepositRequests>>,
+          TError,
+          Awaited<ReturnType<typeof getManualDepositRequests>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Load the current customer's manual deposit requests and instructions */
+export function useGetManualDepositRequests<TData = Awaited<ReturnType<typeof getManualDepositRequests>>, TError = ErrorType<ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getManualDepositRequests>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Load the current customer's manual deposit requests and instructions */
+export function useGetManualDepositRequests<TData = Awaited<ReturnType<typeof getManualDepositRequests>>, TError = ErrorType<ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getManualDepositRequests>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetManualDepositRequestsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getCreateManualDepositRequestUrl = () => {
+
+
+
+
+  return `/api/deposits/manual`
+}
+
+/**
+ * @summary Create a manual deposit request
+ */
+export const createManualDepositRequest = async (manualDepositInput: ManualDepositInput, options?: Parameters<typeof customFetch>[1]): Promise<ManualDepositCreatedResponse> => {
+
+  return customFetch<ManualDepositCreatedResponse>(getCreateManualDepositRequestUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(manualDepositInput)
+  }
+);}
+
+
+
+
+
+export const getCreateManualDepositRequestMutationKey = () => ['createManualDepositRequest'] as const;
+
+export const getCreateManualDepositRequestMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createManualDepositRequest>>, TError,CreateManualDepositRequestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof createManualDepositRequest>>, TError,CreateManualDepositRequestMutationVariables, TContext> => {
+
+const mutationKey = getCreateManualDepositRequestMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof createManualDepositRequest>>, CreateManualDepositRequestMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  createManualDepositRequest(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type CreateManualDepositRequestMutationResult = NonNullable<Awaited<ReturnType<typeof createManualDepositRequest>>>
+    export type CreateManualDepositRequestMutationBody = BodyType<ManualDepositInput>
+    export type CreateManualDepositRequestMutationError = ErrorType<ApiError>
+    export type CreateManualDepositRequestMutationVariables = {data: BodyType<ManualDepositInput>}
+
+    /** @summary Create a manual deposit request */
+export const useCreateManualDepositRequest = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof createManualDepositRequest>>, TError,CreateManualDepositRequestMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof createManualDepositRequest>>,
+        TError,
+        CreateManualDepositRequestMutationVariables,
+        TContext
+      > => {
+      return useMutation(getCreateManualDepositRequestMutationOptions(options), queryClient);
     }
 
 export const getGetAdminDataUrl = () => {

@@ -11,11 +11,6 @@ Install Node.js 24, pnpm, PostgreSQL (or configure a remote PostgreSQL database)
 ```sh
 sudo useradd --system --home-dir /var/lib/loofy --create-home --shell /usr/sbin/nologin loofy
 sudo install -d -o loofy -g loofy /opt/loofy
-```
-
-Clone the repository into `/opt/loofy` (or copy the ZIP contents there and set ownership), then install workspace dependencies:
-
-```sh
 sudo -u loofy git clone <your-repository-url> /opt/loofy
 cd /opt/loofy
 sudo -u loofy pnpm install --frozen-lockfile
@@ -34,9 +29,11 @@ NOWPAYMENTS_API_KEY=...
 NOWPAYMENTS_IPN_SECRET=...
 CASHAPP_RECIPIENT=...
 CHIME_RECIPIENT=...
+APPLE_PAY_RECIPIENT=...
+ZELLE_RECIPIENT=...
 ```
 
-`CASHAPP_RECIPIENT` and `CHIME_RECIPIENT` are optional if the admin panel already stores those settings in PostgreSQL. Create the file as root and allow the service account to read it:
+The manual recipient environment variables are optional if the admin panel already stores those settings in PostgreSQL. Create the file as root and allow the service account to read it:
 
 ```sh
 sudo install -d -o root -g loofy -m 0750 /etc/loofy
@@ -46,7 +43,7 @@ sudo chmod 0640 /etc/loofy/loofy.env
 
 Set `VITE_CLERK_PUBLISHABLE_KEY` when building the web app. If you use the app's same-domain Clerk proxy, also set `VITE_CLERK_PROXY_URL` to `https://your-domain.example/api/__clerk`. Clerk must be configured to accept the VPS domain and its sign-in redirect URLs.
 
-The database schema and data are separate from the source export. This repository currently has no versioned production migration files, and its `pnpm --filter @workspace/db run push` command is documented as development-only. Before using a VPS database, create and review a production migration; do not run the development push command against it. Existing Replit users, orders, cards, and settings need a separate database export and restore.
+The database schema and data are separate from the source export. This repository currently has no versioned production migration files, and its `pnpm --filter @workspace/db run push` command is documented as development-only. For a brand-new, empty VPS database, verify the connection target before using the schema command to initialize it. Do not run that command against a populated database or Replit production. For ongoing VPS schema changes, create and review a production migration first. Existing Replit users, orders, cards, and settings need a separate database export and restore.
 
 ## 3. Build the API and web app
 

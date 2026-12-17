@@ -9,6 +9,7 @@ import type { AdminApplication } from './adminApplication';
 import type { AdminBase } from './adminBase';
 import type { AdminCard } from './adminCard';
 import type { AdminDataStats } from './adminDataStats';
+import type { AdminManualDeposit } from './adminManualDeposit';
 import type { AdminOrder } from './adminOrder';
 import type { AdminRedeemCode } from './adminRedeemCode';
 import type { AdminSettings } from './adminSettings';
@@ -22,5 +23,6 @@ export interface AdminData {
   cards: AdminCard[];
   orders: AdminOrder[];
   redeemCodes: AdminRedeemCode[];
+  manualRequests: AdminManualDeposit[];
   settings: AdminSettings;
 }

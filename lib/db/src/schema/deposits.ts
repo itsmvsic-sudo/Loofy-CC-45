@@ -24,12 +24,14 @@ export const depositsTable = pgTable("deposits", {
 export const manualDepositRequestsTable = pgTable("manual_deposit_requests", {
   id: serial("id").primaryKey(),
   userId: text("user_id").notNull(),
-  method: text("method").notNull(), // 'cashapp' | 'chime'
+  method: text("method").notNull(), // 'cashapp' | 'chime' | 'applepay' | 'zelle'
   amountUsd: numeric("amount_usd", { precision: 12, scale: 2 }).notNull(),
   note: text("note").notNull().unique(),
   recipient: text("recipient").notNull(),
-  status: text("status").notNull().default("pending"), // 'pending' | 'completed' | 'expired'
-  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  status: text("status").notNull().default("pending"), // 'pending' | 'completed' | 'rejected' | 'expired'
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
+  reviewedBy: text("reviewed_by"),
+  reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
 });

@@ -8,6 +8,7 @@ import {
   cardInventoryTable,
   db,
   giftCardOrdersTable,
+  manualDepositRequestsTable,
   redeemCodesTable,
   siteSettingsTable,
   supportTicketMessagesTable,
@@ -17,6 +18,8 @@ import {
 
 const router: IRouter = Router();
 const MAX_BULK_CARDS = 1000;
+const DEFAULT_MIN_DEPOSIT_USD = 15;
+const MAX_MIN_DEPOSIT_USD = 10000;
 
 type ActionBody = {
   action?: unknown;
@@ -30,6 +33,9 @@ type ActionBody = {
   priceUsd?: unknown;
   cashapp?: unknown;
   chime?: unknown;
+  applepay?: unknown;
+  zelle?: unknown;
+  minAmountUsd?: unknown;
   amountUsd?: unknown;
   count?: unknown;
   expiresInDays?: unknown;
@@ -86,6 +92,7 @@ router.get("/admin/data", async (req, res): Promise<void> => {
       allCards,
       allOrders,
       allRedeemCodes,
+      manualRequests,
     ] = await Promise.all([
       db.select().from(supportTicketsTable).orderBy(desc(supportTicketsTable.updatedAt)).limit(100),
       db.select().from(roleApplicationsTable).orderBy(desc(roleApplicationsTable.createdAt)).limit(100),
@@ -99,6 +106,10 @@ router.get("/admin/data", async (req, res): Promise<void> => {
       db.select({ base: cardInventoryTable.base, status: cardInventoryTable.status }).from(cardInventoryTable),
       db.select({ total: giftCardOrdersTable.totalPriceUsd }).from(giftCardOrdersTable),
       db.select({ redeemedBy: redeemCodesTable.redeemedBy }).from(redeemCodesTable),
+      db.select().from(manualDepositRequestsTable)
+        .where(eq(manualDepositRequestsTable.status, "pending"))
+        .orderBy(desc(manualDepositRequestsTable.createdAt))
+        .limit(200),
     ]);
 
     const messages = tickets.length
@@ -125,6 +136,14 @@ router.get("/admin/data", async (req, res): Promise<void> => {
     const settings = {
       cashapp: settingMap.get("cashapp") ?? process.env.CASHAPP_RECIPIENT?.trim() ?? "Message support for the Cash App tag",
       chime: settingMap.get("chime") ?? process.env.CHIME_RECIPIENT?.trim() ?? "",
+      applepay: settingMap.get("applepay") ?? process.env.APPLE_PAY_RECIPIENT?.trim() ?? "",
+      zelle: settingMap.get("zelle") ?? process.env.ZELLE_RECIPIENT?.trim() ?? "",
+      minAmountUsd: (() => {
+        const amount = Number(settingMap.get("min_deposit_usd"));
+        return Number.isFinite(amount) && amount >= 0.01 && amount <= MAX_MIN_DEPOSIT_USD
+          ? Math.round(amount * 100) / 100
+          : DEFAULT_MIN_DEPOSIT_USD;
+      })(),
     };
 
     res.set("Cache-Control", "no-store, max-age=0");
@@ -198,6 +217,16 @@ router.get("/admin/data", async (req, res): Promise<void> => {
         redeemedBy: code.redeemedBy,
         expiresAt: code.expiresAt?.toISOString() ?? null,
         createdAt: code.createdAt.toISOString(),
+      })),
+      manualRequests: manualRequests.map((request) => ({
+        id: request.id,
+        userId: request.userId,
+        method: request.method,
+        amountUsd: Number(request.amountUsd),
+        note: request.note,
+        recipient: request.recipient,
+        status: request.status,
+        createdAt: request.createdAt.toISOString(),
       })),
       settings,
     });
@@ -320,6 +349,29 @@ router.post("/admin/actions", async (req, res): Promise<void> => {
         res.json({ ok: true, message: `Application ${asText(body.status)}.` });
         return;
       }
+      case "review_manual_deposit": {
+        const decision = asText(body.status);
+        if (!Number.isInteger(id) || id < 1 || !["approved", "rejected"].includes(decision)) {
+          adminError(res, 400, "Choose approve or reject for this deposit request.");
+          return;
+        }
+        const [request] = await db
+          .update(manualDepositRequestsTable)
+          .set({
+            status: decision === "approved" ? "completed" : "rejected",
+            reviewedBy: getAuth(req).userId ?? null,
+            reviewedAt: now,
+            updatedAt: now,
+          })
+          .where(and(eq(manualDepositRequestsTable.id, id), eq(manualDepositRequestsTable.status, "pending")))
+          .returning({ id: manualDepositRequestsTable.id });
+        if (!request) {
+          adminError(res, 409, "This deposit request has already been reviewed or is no longer pending.");
+          return;
+        }
+        res.json({ ok: true, message: `Deposit request ${decision}.` });
+        return;
+      }
       case "create_base": {
         const name = asText(body.name);
         const description = asText(body.description);
@@ -386,8 +438,20 @@ router.post("/admin/actions", async (req, res): Promise<void> => {
       case "update_settings": {
         const cashapp = asText(body.cashapp);
         const chime = asText(body.chime);
-        if (cashapp.length > 120 || chime.length > 120) {
-          adminError(res, 400, "Tags must be 120 characters or fewer.");
+        const applepay = asText(body.applepay);
+        const zelle = asText(body.zelle);
+        const rawMinAmountUsd = Number(body.minAmountUsd);
+        const minAmountUsd = Number.isFinite(rawMinAmountUsd) && rawMinAmountUsd >= 0.01 && rawMinAmountUsd <= MAX_MIN_DEPOSIT_USD
+          ? Math.round(rawMinAmountUsd * 100) / 100
+          : null;
+        if (
+          cashapp.length > 255 ||
+          chime.length > 255 ||
+          applepay.length > 255 ||
+          zelle.length > 255 ||
+          minAmountUsd === null
+        ) {
+          adminError(res, 400, "Recipient details must be 255 characters or fewer and the minimum must be between $0.01 and $10,000.");
           return;
         }
         await db
@@ -395,12 +459,15 @@ router.post("/admin/actions", async (req, res): Promise<void> => {
           .values([
             { key: "cashapp", value: cashapp, updatedAt: now },
             { key: "chime", value: chime, updatedAt: now },
+            { key: "applepay", value: applepay, updatedAt: now },
+            { key: "zelle", value: zelle, updatedAt: now },
+            { key: "min_deposit_usd", value: minAmountUsd.toFixed(2), updatedAt: now },
           ])
           .onConflictDoUpdate({
             target: siteSettingsTable.key,
             set: { value: sql`excluded.value`, updatedAt: now },
           });
-        res.json({ ok: true, message: "Payment tags saved." });
+        res.json({ ok: true, message: "Deposit settings saved." });
         return;
       }
       case "create_redeem_codes": {

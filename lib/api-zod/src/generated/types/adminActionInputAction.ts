@@ -13,6 +13,7 @@ export const AdminActionInputAction = {
   reply_ticket: 'reply_ticket',
   set_ticket_status: 'set_ticket_status',
   review_application: 'review_application',
+  review_manual_deposit: 'review_manual_deposit',
   create_base: 'create_base',
   bulk_add_cards: 'bulk_add_cards',
   delete_card: 'delete_card',

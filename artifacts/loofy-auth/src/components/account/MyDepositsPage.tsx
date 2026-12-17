@@ -8,7 +8,7 @@ type DepositHistoryItem = {
   depositId: string;
   method: string;
   amountUsd: number;
-  status: 'paid' | 'pending' | 'expired' | 'failed';
+  status: 'paid' | 'pending' | 'expired' | 'failed' | 'rejected';
   rawStatus: string;
   transactionId: string;
   createdAt: string;
@@ -36,7 +36,7 @@ export function MyDepositsPage() {
   const [error, setError] = useState('');
 
   const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'pending' | 'expired' | 'failed'>('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'paid' | 'pending' | 'expired' | 'failed' | 'rejected'>('all');
   const [page, setPage] = useState(1);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
 
@@ -290,6 +290,7 @@ export function MyDepositsPage() {
         .md-status.is-pending { background: rgba(245, 158, 11, .16); color: #fb923c; }
         .md-status.is-expired { background: rgba(148, 163, 184, .14); color: var(--md-muted); }
         .md-status.is-failed { background: rgba(239, 68, 68, .16); color: #f87171; }
+        .md-status.is-rejected { background: rgba(239, 68, 68, .16); color: #f87171; }
         .md-empty {
           padding: 32px 14px;
           color: var(--md-muted);
@@ -413,6 +414,7 @@ export function MyDepositsPage() {
             <option value="pending">Pending</option>
             <option value="expired">Expired</option>
             <option value="failed">Failed</option>
+            <option value="rejected">Rejected</option>
           </select>
         </div>
       </div>

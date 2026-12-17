@@ -53,27 +53,29 @@ type DepositInvoice = {
   updatedAt: string;
 };
 
-type DepositMethod = 'crypto' | 'cashapp' | 'chime';
+type ManualMethod = 'cashapp' | 'chime' | 'applepay' | 'zelle';
+type DepositMethod = 'crypto' | ManualMethod;
 
 type ManualDepositRequest = {
   id: number;
-  method: 'cashapp' | 'chime';
+  method: ManualMethod;
   amountUsd: number;
   note: string;
   recipient: string;
   status: string;
-  expiresAt: string;
+  expiresAt: string | null;
   createdAt: string;
 };
 
 type ManualRecipients = {
   cashapp: string;
   chime: string;
+  applepay: string;
+  zelle: string;
 };
 
 const apiBase = `${import.meta.env.BASE_URL}api`;
 const PRESET_AMOUNTS = [15, 20, 25, 50, 100];
-const MANUAL_MIN_USD = 15;
 const MANUAL_MAX_USD = 10000;
 
 const STATUS_META: Record<string, { label: string; tone: 'pending' | 'success' | 'danger' }> = {
@@ -134,10 +136,13 @@ export function DepositPage({ onBalanceUpdated }: { onBalanceUpdated?: () => voi
   const [copiedField, setCopiedField] = useState<string | null>(null);
 
   const [manualAmountInput, setManualAmountInput] = useState('15.00');
+  const [manualMinAmountUsd, setManualMinAmountUsd] = useState(15);
   const [manualRequests, setManualRequests] = useState<ManualDepositRequest[]>([]);
   const [manualRecipients, setManualRecipients] = useState<ManualRecipients>({
-    cashapp: 'Message @ihavecards on telegram for the tag',
-    chime: '$peeskiii7',
+    cashapp: '',
+    chime: '',
+    applepay: '',
+    zelle: '',
   });
   const [isLoadingManual, setIsLoadingManual] = useState(false);
   const [isCreatingManual, setIsCreatingManual] = useState(false);
@@ -295,16 +300,28 @@ export function DepositPage({ onBalanceUpdated }: { onBalanceUpdated?: () => voi
       const data = (await res.json()) as {
         requests?: ManualDepositRequest[];
         recipients?: ManualRecipients;
+        minAmountUsd?: number;
       };
       if (Array.isArray(data.requests)) setManualRequests(data.requests);
       if (data.recipients) setManualRecipients(data.recipients);
+      if (typeof data.minAmountUsd === 'number' && Number.isFinite(data.minAmountUsd)) {
+        setManualMinAmountUsd(data.minAmountUsd);
+        setManualAmountInput((current) => {
+          const amount = Number(current);
+          return Number.isFinite(amount) && amount >= data.minAmountUsd!
+            ? current
+            : data.minAmountUsd!.toFixed(2);
+        });
+      }
+      } catch {
+        setManualError('Could not load deposit instructions. Please try again.');
     } finally {
       setIsLoadingManual(false);
     }
   }, [authHeaders]);
 
   useEffect(() => {
-    if (activeMethod === 'cashapp' || activeMethod === 'chime') {
+    if (activeMethod !== 'crypto') {
       void loadManualRequests();
     }
   }, [activeMethod, loadManualRequests]);
@@ -312,17 +329,17 @@ export function DepositPage({ onBalanceUpdated }: { onBalanceUpdated?: () => voi
   const parsedManualAmount = Number.parseFloat(manualAmountInput);
   const isManualAmountValid =
     Number.isFinite(parsedManualAmount) &&
-    parsedManualAmount >= MANUAL_MIN_USD &&
+    parsedManualAmount >= manualMinAmountUsd &&
     parsedManualAmount <= MANUAL_MAX_USD;
 
   const adjustManualAmount = (delta: number) => {
-    const base = Number.isFinite(parsedManualAmount) ? parsedManualAmount : MANUAL_MIN_USD;
-    const next = Math.min(MANUAL_MAX_USD, Math.max(MANUAL_MIN_USD, Math.round((base + delta) * 100) / 100));
+    const base = Number.isFinite(parsedManualAmount) ? parsedManualAmount : manualMinAmountUsd;
+    const next = Math.min(MANUAL_MAX_USD, Math.max(manualMinAmountUsd, Math.round((base + delta) * 100) / 100));
     setManualAmountInput(next.toFixed(2));
   };
 
   const handleCreateManualRequest = async () => {
-    if ((activeMethod !== 'cashapp' && activeMethod !== 'chime') || !isManualAmountValid) return;
+    if (activeMethod === 'crypto' || !isManualAmountValid || !manualRecipients[activeMethod]) return;
     setIsCreatingManual(true);
     setManualError('');
     try {
@@ -424,6 +441,12 @@ export function DepositPage({ onBalanceUpdated }: { onBalanceUpdated?: () => voi
   const invoiceStatus = invoice
     ? STATUS_META[invoice.status] ?? { label: invoice.status, tone: 'pending' as const }
     : null;
+  const currentManualRecipient =
+    activeMethod === 'crypto'
+      ? ''
+      : latestManualRequest?.method === activeMethod
+        ? latestManualRequest.recipient
+        : manualRecipients[activeMethod];
 
   const invoiceLogoUrl = useMemo(() => {
     if (!invoice) return '';
@@ -520,6 +543,8 @@ export function DepositPage({ onBalanceUpdated }: { onBalanceUpdated?: () => voi
         }
         .deposit-brand-badge.is-cashapp { background: #00d632; color: #052e16; }
         .deposit-brand-badge.is-chime { background: #1ec677; color: #052e16; }
+        .deposit-brand-badge.is-applepay { background: #e5e7eb; color: #111827; }
+        .deposit-brand-badge.is-zelle { background: #5f259f; color: #ffffff; }
         .manual-instructions {
           margin: 0 0 16px;
           color: var(--dep-muted);
@@ -611,7 +636,7 @@ export function DepositPage({ onBalanceUpdated }: { onBalanceUpdated?: () => voi
         }
         .manual-status-badge.is-pending { color: #fbbf24; border-color: rgba(245, 158, 11, .35); background: rgba(245, 158, 11, .1); }
         .manual-status-badge.is-completed { color: #4ade80; border-color: rgba(34, 197, 94, .35); background: rgba(34, 197, 94, .12); }
-        .manual-status-badge.is-expired { color: var(--dep-muted); background: rgba(255, 255, 255, .03); }
+        .manual-status-badge.is-expired, .manual-status-badge.is-rejected { color: var(--dep-muted); background: rgba(255, 255, 255, .03); }
         .manual-requests-empty {
           border: 1px dashed var(--dep-line);
           border-radius: 7px;
@@ -1100,6 +1125,34 @@ export function DepositPage({ onBalanceUpdated }: { onBalanceUpdated?: () => voi
               <span className="deposit-brand-badge is-chime" aria-hidden="true">C</span>
               Chime
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeMethod === 'applepay'}
+              className={`deposit-method${activeMethod === 'applepay' ? ' is-selected' : ''}`}
+              onClick={() => {
+                setActiveMethod('applepay');
+                setManualError('');
+              }}
+              data-testid="method-applepay"
+            >
+              <span className="deposit-brand-badge is-applepay" aria-hidden="true">●</span>
+              Apple Pay
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeMethod === 'zelle'}
+              className={`deposit-method${activeMethod === 'zelle' ? ' is-selected' : ''}`}
+              onClick={() => {
+                setActiveMethod('zelle');
+                setManualError('');
+              }}
+              data-testid="method-zelle"
+            >
+              <span className="deposit-brand-badge is-zelle" aria-hidden="true">Z</span>
+              Zelle
+            </button>
           </div>
 
           {activeMethod === 'crypto' ? (
@@ -1243,7 +1296,7 @@ export function DepositPage({ onBalanceUpdated }: { onBalanceUpdated?: () => voi
                 <button
                   key={preset}
                   type="button"
-                  disabled={Boolean(invoice)}
+                  disabled={Boolean(invoice) || preset < minDepositUsd}
                   className={`deposit-preset${parsedAmount === preset ? ' is-selected' : ''}`}
                   onClick={() => setAmountInput(preset.toFixed(2))}
                   data-testid={`preset-amount-${preset}`}
@@ -1325,15 +1378,7 @@ export function DepositPage({ onBalanceUpdated }: { onBalanceUpdated?: () => voi
           ) : (
             <div data-testid={`panel-manual-${activeMethod}`}>
               <p className="manual-instructions" data-testid="text-manual-instructions">
-                {activeMethod === 'cashapp' ? (
-                  <>
-                    <strong>{manualRecipients.cashapp}</strong> and include the exact note we give you when you create a deposit request.
-                  </>
-                ) : (
-                  <>
-                    Send payment to <strong>{manualRecipients.chime}</strong> and include the exact note we give you when you create a deposit request.
-                  </>
-                )}
+                Send payment to <strong>{currentManualRecipient || 'recipient details are not configured yet'}</strong> and include the exact reference shown after you create a request. We credit your balance after an admin confirms the payment.
               </p>
 
               <div className="deposit-field">
@@ -1342,7 +1387,7 @@ export function DepositPage({ onBalanceUpdated }: { onBalanceUpdated?: () => voi
                   <button
                     type="button"
                     className="deposit-step-btn"
-                    disabled={Number.isFinite(parsedManualAmount) && parsedManualAmount <= MANUAL_MIN_USD}
+                    disabled={Number.isFinite(parsedManualAmount) && parsedManualAmount <= manualMinAmountUsd}
                     onClick={() => adjustManualAmount(-5)}
                     aria-label="Decrease amount"
                     data-testid="button-manual-minus"
@@ -1352,7 +1397,7 @@ export function DepositPage({ onBalanceUpdated }: { onBalanceUpdated?: () => voi
                   <input
                     id="manual-deposit-amount"
                     type="number"
-                    min={MANUAL_MIN_USD}
+                    min={manualMinAmountUsd}
                     max={MANUAL_MAX_USD}
                     step="0.01"
                     className="deposit-amount-input"
@@ -1360,10 +1405,10 @@ export function DepositPage({ onBalanceUpdated }: { onBalanceUpdated?: () => voi
                     onChange={(e) => setManualAmountInput(e.target.value)}
                     onBlur={() => {
                       if (Number.isFinite(parsedManualAmount)) {
-                        const clamped = Math.min(MANUAL_MAX_USD, Math.max(MANUAL_MIN_USD, parsedManualAmount));
+                        const clamped = Math.min(MANUAL_MAX_USD, Math.max(manualMinAmountUsd, parsedManualAmount));
                         setManualAmountInput(clamped.toFixed(2));
                       } else {
-                        setManualAmountInput(MANUAL_MIN_USD.toFixed(2));
+                        setManualAmountInput(manualMinAmountUsd.toFixed(2));
                       }
                     }}
                     data-testid="input-manual-amount"
@@ -1379,7 +1424,7 @@ export function DepositPage({ onBalanceUpdated }: { onBalanceUpdated?: () => voi
                     <Plus size={14} aria-hidden="true" />
                   </button>
                 </div>
-                <p className="deposit-min-note">Min ${MANUAL_MIN_USD}, max ${MANUAL_MAX_USD}</p>
+                <p className="deposit-min-note">Minimum ${manualMinAmountUsd.toFixed(2)}, max ${MANUAL_MAX_USD}</p>
               </div>
 
               {manualError && (
@@ -1392,7 +1437,7 @@ export function DepositPage({ onBalanceUpdated }: { onBalanceUpdated?: () => voi
               <button
                 type="button"
                 className="deposit-submit"
-                disabled={!isManualAmountValid || isCreatingManual}
+                disabled={!isManualAmountValid || isCreatingManual || !currentManualRecipient}
                 onClick={() => void handleCreateManualRequest()}
                 data-testid="button-create-manual-deposit"
               >
@@ -1401,10 +1446,8 @@ export function DepositPage({ onBalanceUpdated }: { onBalanceUpdated?: () => voi
                     <Loader2 size={15} className="deposit-spin" aria-hidden="true" />
                     Creating request...
                   </>
-                ) : activeMethod === 'cashapp' ? (
-                  'Create Cash App deposit request'
                 ) : (
-                  'Create Chime deposit request'
+                  `Create ${activeMethod === 'applepay' ? 'Apple Pay' : activeMethod === 'zelle' ? 'Zelle' : activeMethod === 'cashapp' ? 'Cash App' : 'Chime'} deposit request`
                 )}
               </button>
 
@@ -1423,18 +1466,16 @@ export function DepositPage({ onBalanceUpdated }: { onBalanceUpdated?: () => voi
                       {copiedField === 'latestNote' ? <Check size={15} /> : <Copy size={15} />}
                     </button>
                   </div>
-                  <p className="manual-latest-sub">
-                    Expires {new Date(latestManualRequest.expiresAt).toLocaleTimeString()}
-                  </p>
+                <p className="manual-latest-sub">Your request stays pending until an admin reviews the payment.</p>
                 </div>
               )}
 
               <div className="manual-requests-section" data-testid="list-manual-requests">
-                <h2 className="manual-requests-heading">Your pending requests</h2>
+                <h2 className="manual-requests-heading">Your manual deposit requests</h2>
                 {isLoadingManual && manualRequests.length === 0 ? (
                   <div className="manual-requests-empty">Loading requests...</div>
                 ) : manualRequests.length === 0 ? (
-                  <div className="manual-requests-empty">No Cash App or Chime deposit requests yet.</div>
+                  <div className="manual-requests-empty">No manual deposit requests yet.</div>
                 ) : (
                   <div className="manual-requests-list">
                     {manualRequests.map((req) => (
@@ -1442,7 +1483,7 @@ export function DepositPage({ onBalanceUpdated }: { onBalanceUpdated?: () => voi
                         <span className="manual-request-info">
                           <span>${req.amountUsd.toFixed(2)}</span>
                           <span>·</span>
-                          <span>{req.method === 'cashapp' ? 'Cash App' : 'Chime'}</span>
+                          <span>{req.method === 'cashapp' ? 'Cash App' : req.method === 'applepay' ? 'Apple Pay' : req.method === 'zelle' ? 'Zelle' : 'Chime'}</span>
                           <span>·</span>
                           <span>
                             Note: <span className="manual-request-note">{req.note}</span>
@@ -1458,7 +1499,7 @@ export function DepositPage({ onBalanceUpdated }: { onBalanceUpdated?: () => voi
                             {copiedField === `note-${req.id}` ? <Check size={13} /> : <Copy size={13} />}
                           </button>
                           <span className={`manual-status-badge is-${req.status}`}>
-                            {req.status}
+                            {req.status === 'completed' ? 'approved' : req.status}
                           </span>
                         </span>
                       </div>

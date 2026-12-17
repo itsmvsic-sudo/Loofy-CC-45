@@ -11,8 +11,10 @@ tags:
     description: Health operations
   - name: captcha
     description: Text CAPTCHA challenges for account flows
+  - name: deposits
+    description: Customer deposit methods, instructions, and request history
   - name: admin
-    description: Admin-only support, inventory, orders, settings, and redeem code operations
+    description: Admin-only support, inventory, payments, deposits, and settings operations
 paths:
   /healthz:
     get:
@@ -59,6 +61,53 @@ paths:
                 $ref: "#/components/schemas/CaptchaVerificationResponse"
         "400":
           description: CAPTCHA answer is missing, expired, or incorrect
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+  /deposits/manual:
+    get:
+      operationId: getManualDepositRequests
+      tags: [deposits]
+      summary: Load the current customer's manual deposit requests and instructions
+      responses:
+        "200":
+          description: Customer deposit requests, payment recipients, and amount limits
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManualDepositListResponse"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+    post:
+      operationId: createManualDepositRequest
+      tags: [deposits]
+      summary: Create a manual deposit request
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ManualDepositInput"
+      responses:
+        "201":
+          description: Deposit request created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ManualDepositCreatedResponse"
+        "400":
+          description: Invalid method, amount, or missing recipient configuration
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Authentication required
           content:
             application/json:
               schema:
@@ -138,6 +187,12 @@ paths:
                 $ref: "#/components/schemas/AdminActionResult"
         "400":
           description: Invalid action or input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "409":
+          description: Request was already reviewed or is no longer pending
           content:
             application/json:
               schema:
@@ -295,7 +350,63 @@ components:
       properties:
         cashapp: { type: string }
         chime: { type: string }
-      required: [cashapp, chime]
+        applepay: { type: string }
+        zelle: { type: string }
+        minAmountUsd: { type: number, minimum: 0.01, maximum: 10000 }
+      required: [cashapp, chime, applepay, zelle, minAmountUsd]
+    ManualDepositRecipients:
+      type: object
+      properties:
+        cashapp: { type: string }
+        chime: { type: string }
+        applepay: { type: string }
+        zelle: { type: string }
+      required: [cashapp, chime, applepay, zelle]
+    ManualDepositRequest:
+      type: object
+      properties:
+        id: { type: integer }
+        method: { type: string, enum: [cashapp, chime, applepay, zelle] }
+        amountUsd: { type: number }
+        note: { type: string }
+        recipient: { type: string }
+        status: { type: string }
+        expiresAt: { type: ["string", "null"], format: date-time }
+        createdAt: { type: string, format: date-time }
+      required: [id, method, amountUsd, note, recipient, status, expiresAt, createdAt]
+    ManualDepositInput:
+      type: object
+      properties:
+        method: { type: string, enum: [cashapp, chime, applepay, zelle] }
+        amountUsd: { type: number, exclusiveMinimum: 0, maximum: 10000 }
+      required: [method, amountUsd]
+    ManualDepositListResponse:
+      type: object
+      properties:
+        requests:
+          type: array
+          items: { $ref: "#/components/schemas/ManualDepositRequest" }
+        recipients: { $ref: "#/components/schemas/ManualDepositRecipients" }
+        minAmountUsd: { type: number, minimum: 0.01 }
+        maxAmountUsd: { type: number, maximum: 10000 }
+      required: [requests, recipients, minAmountUsd, maxAmountUsd]
+    ManualDepositCreatedResponse:
+      type: object
+      properties:
+        request: { $ref: "#/components/schemas/ManualDepositRequest" }
+      required: [request]
+    AdminManualDeposit:
+      type: object
+      properties:
+        id: { type: integer }
+        userId: { type: string }
+        method: { type: string, enum: [cashapp, chime, applepay, zelle] }
+        amountUsd: { type: number }
+        note: { type: string }
+        recipient: { type: string }
+        status: { type: string }
+        createdAt: { type: string, format: date-time }
+      required: [id, userId, method, amountUsd, note, recipient, status, createdAt]
     AdminData:
       type: object
       properties:
@@ -315,14 +426,15 @@ components:
         cards: { type: array, items: { $ref: "#/components/schemas/AdminCard" } }
         orders: { type: array, items: { $ref: "#/components/schemas/AdminOrder" } }
         redeemCodes: { type: array, items: { $ref: "#/components/schemas/AdminRedeemCode" } }
+        manualRequests: { type: array, items: { $ref: "#/components/schemas/AdminManualDeposit" } }
         settings: { $ref: "#/components/schemas/AdminSettings" }
-      required: [stats, tickets, applications, bases, cards, orders, redeemCodes, settings]
+      required: [stats, tickets, applications, bases, cards, orders, redeemCodes, manualRequests, settings]
     AdminActionInput:
       type: object
       properties:
         action:
           type: string
-          enum: [reply_ticket, set_ticket_status, review_application, create_base, bulk_add_cards, delete_card, update_settings, create_redeem_codes, delete_redeem_code]
+          enum: [reply_ticket, set_ticket_status, review_application, review_manual_deposit, create_base, bulk_add_cards, delete_card, update_settings, create_redeem_codes, delete_redeem_code]
         id: { type: integer, minimum: 1 }
         status: { type: string }
         message: { type: string, maxLength: 4000 }
@@ -334,8 +446,11 @@ components:
           items: { type: string, maxLength: 500 }
         base: { type: string, maxLength: 80 }
         priceUsd: { type: number, exclusiveMinimum: 0, maximum: 10000 }
-        cashapp: { type: string, maxLength: 120 }
-        chime: { type: string, maxLength: 120 }
+        cashapp: { type: string, maxLength: 255 }
+        chime: { type: string, maxLength: 255 }
+        applepay: { type: string, maxLength: 255 }
+        zelle: { type: string, maxLength: 255 }
+        minAmountUsd: { type: number, exclusiveMinimum: 0, maximum: 10000 }
         amountUsd: { type: number, exclusiveMinimum: 0, maximum: 100000 }
         count: { type: integer, minimum: 1, maximum: 100 }
         expiresInDays: { type: integer, minimum: 1, maximum: 3650 }

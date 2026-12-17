@@ -33,7 +33,7 @@ paths:
       summary: Create a text CAPTCHA challenge
       responses:
         "200":
-          description: Challenge image; the signed answer is stored in an HTTP-only cookie
+          description: Challenge image and opaque encrypted token for verification
           content:
             application/json:
               schema:
@@ -81,9 +81,15 @@ components:
         imageSvg:
           type: string
           description: Rendered challenge image; does not include the challenge answer as a separate value
+        verificationToken:
+          type: string
+          minLength: 1
+          maxLength: 512
+          description: Opaque encrypted challenge state required for verification
       required:
         - challengeId
         - imageSvg
+        - verificationToken
     CaptchaVerificationInput:
       type: object
       properties:
@@ -94,9 +100,14 @@ components:
           type: string
           minLength: 1
           maxLength: 5
+        verificationToken:
+          type: string
+          minLength: 1
+          maxLength: 512
       required:
         - challengeId
         - code
+        - verificationToken
     CaptchaVerificationResponse:
       type: object
       properties:

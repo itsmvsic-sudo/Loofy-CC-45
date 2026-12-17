@@ -26,30 +26,35 @@ function generatePassword() {
 }
 
 function useTextCaptcha() {
-  const [imageSvg, setImageSvg] = useState('');
-  const [challengeId, setChallengeId] = useState('');
+  const [challenge, setChallenge] = useState<Awaited<ReturnType<typeof createCaptchaChallenge>> | null>(null);
   const [code, setCode] = useState('');
   const [isLoading, setIsLoading] = useState(true);
   const [isChecking, setIsChecking] = useState(false);
   const [error, setError] = useState('');
   const initialized = useRef(false);
+  const refreshSequence = useRef(0);
+  const imageSvg = challenge?.imageSvg ?? '';
+  const challengeId = challenge?.challengeId ?? '';
+  const verificationToken = challenge?.verificationToken ?? '';
 
   const refresh = useCallback(async () => {
+    const requestSequence = ++refreshSequence.current;
     setIsLoading(true);
     setError('');
     try {
-      const challenge = await createCaptchaChallenge({ credentials: 'same-origin' });
-      setImageSvg(challenge.imageSvg);
-      setChallengeId(challenge.challengeId);
+      const nextChallenge = await createCaptchaChallenge({ credentials: 'same-origin' });
+      if (requestSequence !== refreshSequence.current) return false;
+      setChallenge(nextChallenge);
       setCode('');
       return true;
     } catch {
-      setImageSvg('');
-      setChallengeId('');
-      setError('Could not load the CAPTCHA. Try refreshing.');
+      if (requestSequence === refreshSequence.current) {
+        setChallenge(null);
+        setError('Could not load the CAPTCHA. Try refreshing.');
+      }
       return false;
     } finally {
-      setIsLoading(false);
+      if (requestSequence === refreshSequence.current) setIsLoading(false);
     }
   }, []);
 
@@ -60,14 +65,21 @@ function useTextCaptcha() {
   }, [refresh]);
 
   const verify = useCallback(async () => {
-    if (!code.trim()) {
-      setError('Enter the CAPTCHA code.');
+    if (code.length !== 5) {
+      setError('Enter all five digits shown.');
+      return false;
+    }
+    if (!challengeId || !verificationToken) {
+      setError('Refresh the CAPTCHA and try again.');
       return false;
     }
     setIsChecking(true);
     setError('');
     try {
-      await verifyCaptchaChallenge({ challengeId, code: code.trim() }, { credentials: 'same-origin' });
+      await verifyCaptchaChallenge(
+        { challengeId, code, verificationToken },
+        { credentials: 'same-origin' },
+      );
       setCode('');
       void refresh();
       return true;
@@ -83,7 +95,7 @@ function useTextCaptcha() {
     } finally {
       setIsChecking(false);
     }
-  }, [challengeId, code, refresh]);
+  }, [challengeId, code, refresh, verificationToken]);
 
   return {
     imageSvg,
@@ -92,7 +104,7 @@ function useTextCaptcha() {
     setCode,
     error,
     isBusy: isLoading || isChecking,
-    isReady: Boolean(imageSvg && challengeId),
+    isReady: Boolean(verificationToken),
     refresh,
     verify,
   };
@@ -119,8 +131,9 @@ function TextCaptcha({ captcha }: { captcha: TextCaptchaState }) {
           aria-label="Enter the CAPTCHA code"
           autoComplete="off"
           data-testid="input-captcha-code"
+          inputMode="numeric"
           maxLength={5}
-          onChange={(event) => captcha.setCode(event.target.value)}
+          onChange={(event) => captcha.setCode(event.target.value.replace(/\D/g, '').slice(0, 5))}
           placeholder="Enter code"
           spellCheck={false}
           value={captcha.code}
@@ -320,7 +333,7 @@ export function CustomSignInPage() {
           </div>
           <TextCaptcha captcha={captcha} />
           <AuthToast message={message} testId="login-error" />
-          <button className="auth-submit" data-testid="button-login" disabled={loading || captcha.isBusy || !captcha.isReady || !captcha.code.trim()} type="submit">
+          <button className="auth-submit" data-testid="button-login" disabled={loading || captcha.isBusy || !captcha.isReady || captcha.code.length !== 5} type="submit">
             {loading ? 'Signing in…' : 'Login'}
           </button>
         </form>
@@ -538,7 +551,7 @@ export function CustomSignUpPage() {
           </label>
           <TextCaptcha captcha={captcha} />
           <AuthToast message={message} testId="signup-message" />
-          <button className="auth-submit" data-testid="button-signup" disabled={loading || captcha.isBusy || !captcha.isReady || !captcha.code.trim() || !acceptedLegal} type="submit">
+          <button className="auth-submit" data-testid="button-signup" disabled={loading || captcha.isBusy || !captcha.isReady || captcha.code.length !== 5 || !acceptedLegal} type="submit">
             {loading ? 'Creating account…' : 'Create account'}
           </button>
         </form>
@@ -692,7 +705,7 @@ export function CustomForgotPasswordPage() {
           </label>
           <TextCaptcha captcha={captcha} />
           <AuthToast message={message} testId="reset-error" />
-          <button className="auth-submit" data-testid="button-send-reset-code" disabled={loading || captcha.isBusy || !captcha.isReady || !captcha.code.trim()} type="submit">
+          <button className="auth-submit" data-testid="button-send-reset-code" disabled={loading || captcha.isBusy || !captcha.isReady || captcha.code.length !== 5} type="submit">
             {loading ? 'Sending…' : 'Send reset code'}
           </button>
         </form>

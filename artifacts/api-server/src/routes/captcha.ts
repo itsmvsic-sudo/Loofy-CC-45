@@ -1,4 +1,11 @@
-import { createHmac, randomBytes, randomInt, timingSafeEqual } from "node:crypto";
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  randomBytes,
+  randomInt,
+  timingSafeEqual,
+} from "node:crypto";
 import { Router, type IRouter } from "express";
 import {
   CreateCaptchaChallengeResponse,
@@ -7,8 +14,6 @@ import {
 } from "@workspace/api-zod";
 
 const router: IRouter = Router();
-const cookieNamePrefix = "loofy_captcha_";
-const cookiePath = "/api/auth/captcha";
 const codeAlphabet = "0123456789";
 const challengeLifetimeMs = 5 * 60 * 1000;
 const digitSegments: Record<string, string[]> = {
@@ -35,22 +40,14 @@ function getSecret(): string | null {
   return process.env.SESSION_SECRET || null;
 }
 
-function isSecureRequest(req: Parameters<Parameters<typeof router.post>[1]>[0]): boolean {
-  return process.env.NODE_ENV === "production" || req.get("x-forwarded-proto") === "https";
-}
-
-function signPayload(payload: string, secret: string): string {
-  return createHmac("sha256", secret).update(payload).digest("base64url");
+function deriveEncryptionKey(secret: string): Buffer {
+  return createHash("sha256").update(secret).digest();
 }
 
 function constantTimeEqual(left: string, right: string): boolean {
   const leftBuffer = Buffer.from(left);
   const rightBuffer = Buffer.from(right);
   return leftBuffer.length === rightBuffer.length && timingSafeEqual(leftBuffer, rightBuffer);
-}
-
-function cookieNameFor(challengeId: string): string {
-  return `${cookieNamePrefix}${challengeId}`;
 }
 
 function createToken(answer: string, challengeId: string, secret: string): string {
@@ -60,20 +57,36 @@ function createToken(answer: string, challengeId: string, secret: string): strin
     expiresAt: Date.now() + challengeLifetimeMs,
     nonce: randomBytes(12).toString("hex"),
   };
-  const encoded = Buffer.from(JSON.stringify(payload)).toString("base64url");
-  return `${encoded}.${signPayload(encoded, secret)}`;
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", deriveEncryptionKey(secret), iv);
+  const ciphertext = Buffer.concat([
+    cipher.update(JSON.stringify(payload), "utf8"),
+    cipher.final(),
+  ]);
+  return [
+    "v1",
+    iv.toString("base64url"),
+    cipher.getAuthTag().toString("base64url"),
+    ciphertext.toString("base64url"),
+  ].join(".");
 }
 
 function readToken(token: unknown, challengeId: string, secret: string): CaptchaPayload | null {
   if (typeof token !== "string") return null;
-  const [encoded, signature, extra] = token.split(".");
-  if (!encoded || !signature || extra !== undefined) return null;
-
-  const expectedSignature = signPayload(encoded, secret);
-  if (!constantTimeEqual(signature, expectedSignature)) return null;
-
   try {
-    const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf8")) as Partial<CaptchaPayload>;
+    const [version, ivValue, tagValue, ciphertextValue, extra] = token.split(".");
+    if (version !== "v1" || !ivValue || !tagValue || !ciphertextValue || extra !== undefined) return null;
+    const decipher = createDecipheriv(
+      "aes-256-gcm",
+      deriveEncryptionKey(secret),
+      Buffer.from(ivValue, "base64url"),
+    );
+    decipher.setAuthTag(Buffer.from(tagValue, "base64url"));
+    const plaintext = Buffer.concat([
+      decipher.update(Buffer.from(ciphertextValue, "base64url")),
+      decipher.final(),
+    ]).toString("utf8");
+    const payload = JSON.parse(plaintext) as Partial<CaptchaPayload>;
     if (
       typeof payload.answer !== "string" ||
       payload.challengeId !== challengeId ||
@@ -146,16 +159,13 @@ router.post("/auth/captcha/challenge", (req, res): void => {
 
   const answer = generateCode();
   const challengeId = randomBytes(12).toString("hex");
-  const secure = isSecureRequest(req);
-  res.cookie(cookieNameFor(challengeId), createToken(answer, challengeId, secret), {
-    httpOnly: true,
-    secure,
-    sameSite: "strict",
-    path: cookiePath,
-    maxAge: challengeLifetimeMs,
-  });
+  const verificationToken = createToken(answer, challengeId, secret);
   res.set("Cache-Control", "no-store, max-age=0");
-  res.json(CreateCaptchaChallengeResponse.parse({ imageSvg: renderChallengeSvg(answer), challengeId }));
+  res.json(CreateCaptchaChallengeResponse.parse({
+    imageSvg: renderChallengeSvg(answer),
+    challengeId,
+    verificationToken,
+  }));
 });
 
 router.post("/auth/captcha/verify", (req, res): void => {
@@ -166,25 +176,25 @@ router.post("/auth/captcha/verify", (req, res): void => {
   }
 
   const secret = getSecret();
-  const secure = isSecureRequest(req);
   const challengeId = parsed.data.challengeId;
   const payload = secret
-    ? readToken(req.cookies?.[cookieNameFor(challengeId)], challengeId, secret)
+    ? readToken(parsed.data.verificationToken, challengeId, secret)
     : null;
-  const submitted = parsed.data.code.trim().toUpperCase();
+  const submitted = parsed.data.code.trim();
   const valid = Boolean(payload && constantTimeEqual(submitted, payload.answer));
 
   if (!valid) {
-    res.status(400).json({ error: "That code is incorrect or expired." });
+    req.log.warn(
+      {
+        signedChallengeValid: Boolean(payload),
+        submittedLength: submitted.length,
+      },
+      "CAPTCHA verification rejected",
+    );
+    res.status(400).json({ error: "That code is incorrect or expired. Try a new code." });
     return;
   }
 
-  res.clearCookie(cookieNameFor(challengeId), {
-    httpOnly: true,
-    secure,
-    sameSite: "strict",
-    path: cookiePath,
-  });
   res.set("Cache-Control", "no-store, max-age=0");
   res.json(VerifyCaptchaChallengeResponse.parse({ valid: true }));
 });

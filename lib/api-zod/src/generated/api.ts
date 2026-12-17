@@ -21,11 +21,15 @@ export const HealthCheckResponse = zod.object({
  * @summary Create a text CAPTCHA challenge
  */
 export const createCaptchaChallengeResponseChallengeIdRegExp = new RegExp('^[a-f0-9]{24}$');
+export const createCaptchaChallengeResponseVerificationTokenMin = 1;
+export const createCaptchaChallengeResponseVerificationTokenMax = 512;
+
 
 
 export const CreateCaptchaChallengeResponse = zod.object({
   "challengeId": zod.string().regex(createCaptchaChallengeResponseChallengeIdRegExp).describe('Per-challenge identifier used to isolate concurrent browser tabs'),
-  "imageSvg": zod.string().describe('Rendered challenge image; does not include the challenge answer as a separate value')
+  "imageSvg": zod.string().describe('Rendered challenge image; does not include the challenge answer as a separate value'),
+  "verificationToken": zod.string().min(createCaptchaChallengeResponseVerificationTokenMin).max(createCaptchaChallengeResponseVerificationTokenMax).describe('Opaque encrypted challenge state required for verification')
 })
 
 
@@ -36,11 +40,15 @@ export const verifyCaptchaChallengeBodyChallengeIdRegExp = new RegExp('^[a-f0-9]
 export const verifyCaptchaChallengeBodyCodeMin = 1;
 export const verifyCaptchaChallengeBodyCodeMax = 5;
 
+export const verifyCaptchaChallengeBodyVerificationTokenMin = 1;
+export const verifyCaptchaChallengeBodyVerificationTokenMax = 512;
+
 
 
 export const VerifyCaptchaChallengeBody = zod.object({
   "challengeId": zod.string().regex(verifyCaptchaChallengeBodyChallengeIdRegExp),
-  "code": zod.string().min(verifyCaptchaChallengeBodyCodeMin).max(verifyCaptchaChallengeBodyCodeMax)
+  "code": zod.string().min(verifyCaptchaChallengeBodyCodeMin).max(verifyCaptchaChallengeBodyCodeMax),
+  "verificationToken": zod.string().min(verifyCaptchaChallengeBodyVerificationTokenMin).max(verifyCaptchaChallengeBodyVerificationTokenMax)
 })
 
 export const VerifyCaptchaChallengeResponse = zod.object({

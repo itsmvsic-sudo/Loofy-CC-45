@@ -14,4 +14,9 @@ export interface CaptchaVerificationInput {
      * @maxLength 5
      */
   code: string;
+  /**
+     * @minLength 1
+     * @maxLength 512
+     */
+  verificationToken: string;
 }

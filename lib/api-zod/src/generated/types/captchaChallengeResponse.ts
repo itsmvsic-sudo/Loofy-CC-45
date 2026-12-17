@@ -14,4 +14,10 @@ export interface CaptchaChallengeResponse {
   challengeId: string;
   /** Rendered challenge image; does not include the challenge answer as a separate value */
   imageSvg: string;
+  /**
+     * Opaque encrypted challenge state required for verification
+     * @minLength 1
+     * @maxLength 512
+     */
+  verificationToken: string;
 }

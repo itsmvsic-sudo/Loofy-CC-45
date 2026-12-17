@@ -650,8 +650,8 @@ export function CustomForgotPasswordPage() {
       setMessage('The passwords do not match.');
       return;
     }
-    if (password.length < 8) {
-      setMessage('Use a password with at least 8 characters.');
+    if (password.length < 15) {
+      setMessage('Use a password with at least 15 characters.');
       return;
     }
     try {
@@ -752,20 +752,21 @@ export function CustomForgotPasswordPage() {
               autoComplete="new-password"
               autoFocus
               data-testid="input-reset-new-password"
-              minLength={8}
+              minLength={15}
               onChange={(event) => setPassword(event.target.value)}
               placeholder="Enter a new password"
               required
               type="password"
               value={password}
             />
-            <p className="auth-hint">Use at least 8 characters.</p>
+            <p className="auth-hint">Use at least 15 characters.</p>
           </label>
           <label className="auth-field">
             <span>Confirm new password</span>
             <input
               autoComplete="new-password"
               data-testid="input-reset-confirm-password"
+              minLength={15}
               onChange={(event) => setConfirmPassword(event.target.value)}
               placeholder="Confirm your new password"
               required

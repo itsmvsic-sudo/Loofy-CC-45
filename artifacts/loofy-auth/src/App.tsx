@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import {
   ClerkLoaded,
   ClerkLoading,
@@ -11,6 +11,41 @@ import {
 import { publishableKeyFromHost } from '@clerk/react/internal';
 import { shadcn } from '@clerk/themes';
 import { Link, Route, Switch, Redirect, useLocation, Router as WouterRouter } from 'wouter';
+import {
+  CircleDot,
+  ChevronRight,
+  CircleHelp,
+  ChevronDown,
+  Coins,
+  CreditCard,
+  Crown,
+  Dice5,
+  Dices,
+  FileText,
+  Gift,
+  Grid2X2,
+  History,
+  House,
+  LogOut,
+  Menu,
+  MessageSquare,
+  MoreVertical,
+  Moon,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Package,
+  Search,
+  Send,
+  Settings,
+  Store,
+  ShoppingBag,
+  Spade,
+  Sun,
+  Ticket,
+  Trophy,
+  WalletCards,
+  X,
+} from 'lucide-react';
 import { ErrorBoundary } from '@/components/error-boundary';
 import {
   CustomForgotPasswordPage,
@@ -101,10 +136,14 @@ function Brand({ compact = false }: { compact?: boolean }) {
 
 function LegalFooter({ className = '' }: { className?: string }) {
   return (
-    <footer className={`mt-auto pt-10 flex items-center justify-center gap-3 text-[12px] tracking-[.02em] text-[#7f8785] ${className}`}>
-      <a className="transition-colors hover:text-[#b9c9c2]" href={`${basePath}/privacy`} data-testid="privacy-link">Privacy Policy</a>
-      <span className="h-1 w-1 rounded-full bg-[#4b5552]" aria-hidden="true" />
-      <a className="transition-colors hover:text-[#b9c9c2]" href={`${basePath}/terms`} data-testid="terms-link">Terms of Service</a>
+    <footer className={`legal-footer ${className}`}>
+      <div className="legal-footer-holiday">🎄 Merry Christmas! 🎅</div>
+      <div className="legal-footer-links">
+        <a href={`${basePath}/privacy`} data-testid="privacy-link">Privacy Policy</a>
+        <span className="legal-footer-dot" aria-hidden="true">·</span>
+        <a href={`${basePath}/terms`} data-testid="terms-link">Terms of Service</a>
+      </div>
+      <div className="legal-footer-copyright">Currently owned by loofy.cc and all rights reserved</div>
     </footer>
   );
 }
@@ -180,6 +219,46 @@ function AccountPage() {
   const { user, isLoaded } = useUser();
   const { signOut } = useClerk();
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [isLightMode, setIsLightMode] = useState(() => {
+    try {
+      return window.localStorage.getItem('loofy:account-theme') === 'light';
+    } catch {
+      return false;
+    }
+  });
+  const [isAccountMenuOpen, setIsAccountMenuOpen] = useState(false);
+  const [isSidebarAccountMenuOpen, setIsSidebarAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+  const sidebarAccountMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem('loofy:account-theme', isLightMode ? 'light' : 'dark');
+    } catch {
+      // The theme remains available for this session if storage is blocked.
+    }
+  }, [isLightMode]);
+
+  useEffect(() => {
+    const closeMenuOnOutsideClick = (event: PointerEvent) => {
+      if (!accountMenuRef.current?.contains(event.target as Node)) setIsAccountMenuOpen(false);
+      if (!sidebarAccountMenuRef.current?.contains(event.target as Node)) setIsSidebarAccountMenuOpen(false);
+    };
+    const closeMenuOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsAccountMenuOpen(false);
+        setIsSidebarAccountMenuOpen(false);
+      }
+    };
+    document.addEventListener('pointerdown', closeMenuOnOutsideClick);
+    document.addEventListener('keydown', closeMenuOnEscape);
+    return () => {
+      document.removeEventListener('pointerdown', closeMenuOnOutsideClick);
+      document.removeEventListener('keydown', closeMenuOnEscape);
+    };
+  }, []);
 
   const handleSignOut = async () => {
     setIsSigningOut(true);
@@ -190,39 +269,304 @@ function AccountPage() {
     }
   };
 
+  const email = user?.primaryEmailAddress?.emailAddress ?? '';
+  const displayName = user?.firstName?.trim() || email.split('@')[0] || 'Your account';
+  const initials = (user?.firstName?.trim() || email.split('@')[0] || 'L')
+    .split(/[\s._-]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0]?.toUpperCase())
+    .join('') || 'L';
+  const navGroups = [
+    {
+      title: 'Main',
+      items: [
+        { label: 'Home', icon: House, active: true },
+        { label: 'Buy Cards', icon: CreditCard },
+        { label: 'Bulk Cards', icon: Package },
+        { label: 'Buy Logs', icon: FileText },
+      ],
+    },
+    {
+      title: 'Wallet',
+      items: [
+        { label: 'Deposit', icon: WalletCards },
+        { label: 'My Deposits', icon: History },
+        { label: 'Referral', icon: Gift },
+        { label: 'Redeem Code', icon: Ticket },
+        { label: 'VIP & Free CC', icon: Crown },
+        { label: 'Leaderboard', icon: Trophy },
+      ],
+    },
+    {
+      title: 'Orders',
+      items: [
+        { label: 'Card Orders', icon: CreditCard },
+        { label: 'Log Orders', icon: FileText },
+        { label: 'Bulk Purchases', icon: Package },
+      ],
+    },
+    {
+      title: 'Gambling',
+      items: [
+        { label: 'Casino', icon: Dices },
+        { label: 'Blackjack', icon: Spade },
+        { label: 'Plinko', icon: CircleDot },
+        { label: 'Dice', icon: Dice5 },
+        { label: 'Coin Flip', icon: Coins },
+        { label: 'Mines', icon: Grid2X2 },
+      ],
+    },
+    {
+      title: 'Tools',
+      items: [
+        { label: 'BIN Checker', icon: Search },
+        { label: 'Card Checker', icon: CreditCard },
+      ],
+    },
+    {
+      title: 'Support',
+      items: [
+        { label: 'My Tickets', icon: MessageSquare },
+        { label: 'Create Ticket', icon: CircleHelp },
+      ],
+    },
+    {
+      title: 'Partner',
+      items: [{ label: 'Apply Seller / Reseller', icon: Store }],
+    },
+    {
+      title: 'Account',
+      items: [{ label: 'Account Settings', icon: Settings }],
+    },
+  ];
+
   return (
-    <main className="page-shell flex min-h-[100dvh] flex-col px-6 py-7 sm:px-10">
-      <div className="starfield" aria-hidden="true" />
-      <header className="relative z-[1] flex w-full items-center justify-between">
-        <Brand compact />
-        <button type="button" onClick={handleSignOut} disabled={isSigningOut} data-testid="sign-out" className="rounded-lg border border-[#343c3b] bg-[#151a1b] px-4 py-2 text-xs font-semibold text-[#c6cfca] transition-colors hover:border-[#65766e] hover:text-white disabled:cursor-wait disabled:opacity-60">
-          {isSigningOut ? 'Signing out…' : 'Sign out'}
-        </button>
-      </header>
-      <section className="relative z-[1] mx-auto flex w-full max-w-[740px] flex-1 flex-col justify-center py-20">
-        {!isLoaded ? (
-          <div className="animate-pulse" aria-label="Loading account">
-            <div className="h-3 w-24 rounded bg-[#28302e]" />
-            <div className="mt-5 h-10 w-64 rounded bg-[#202725]" />
-            <div className="mt-4 h-4 w-52 rounded bg-[#202725]" />
-          </div>
-        ) : (
-          <>
-            <p className="text-[11px] font-semibold uppercase tracking-[.2em] text-[#83e2c2]">Account portal</p>
-            <h1 className="mt-4 font-['Manrope'] text-4xl font-semibold tracking-[-.06em] text-[#f1f0e9] sm:text-5xl">
-              Good to see you{user?.firstName ? `, ${user.firstName}` : ''}.
-            </h1>
-            <p className="mt-4 max-w-[430px] text-sm leading-6 text-[#a3aaa7]">
-              You’re signed in to Loofy.cc. Your account space is ready; more is on the way.
-            </p>
-            <div className="mt-10 max-w-[460px] border-t border-[#2a3230] pt-6">
-              <div className="text-[10px] font-semibold uppercase tracking-[.15em] text-[#74807b]">Signed in as</div>
-              <div className="mt-2 text-sm text-[#e1e5df]">{user?.primaryEmailAddress?.emailAddress ?? 'Account email unavailable'}</div>
+    <main className={`account-shell${isLightMode ? ' account-light' : ''}${isSidebarCollapsed ? ' account-sidebar-collapsed' : ''}`} data-testid="account-shell">
+      <button
+        type="button"
+        aria-label="Close navigation"
+        className={`account-overlay ${isSidebarOpen ? 'is-open' : ''}`}
+        onClick={() => setIsSidebarOpen(false)}
+        tabIndex={isSidebarOpen ? 0 : -1}
+        data-testid="button-close-sidebar-overlay"
+      />
+      <aside className={`account-sidebar ${isSidebarOpen ? 'is-open' : ''}`} aria-label="Account navigation">
+        <div className="account-sidebar-top">
+          <div className="account-sidebar-brand-wrap">
+            <div className="account-sidebar-brand-card">
+              <div className="account-brand"><Brand compact /></div>
             </div>
-          </>
-        )}
-      </section>
-      <div className="relative z-[1]"><LegalFooter /></div>
+            <div className="account-sidebar-actions">
+              <button type="button" className="account-sidebar-action" disabled title="Shop is not available yet">
+                <ShoppingBag size={14} aria-hidden="true" />
+                <span>Shop</span>
+              </button>
+              <button type="button" className="account-sidebar-action" disabled title="Deposit is not available yet">
+                <CreditCard size={14} aria-hidden="true" />
+                <span>Deposit</span>
+              </button>
+            </div>
+          </div>
+          <button type="button" className="account-sidebar-close" aria-label="Close navigation" onClick={() => setIsSidebarOpen(false)} data-testid="button-close-sidebar">
+            <X size={15} />
+          </button>
+        </div>
+        <nav className="account-nav" aria-label="Dashboard sections">
+          {navGroups.map((group) => (
+            <section className="account-nav-group" key={group.title} aria-label={group.title}>
+              <h2 className="account-nav-heading">{group.title}</h2>
+              {group.items.map(({ label, icon: Icon, active }) => (
+                <div
+                  className={`account-nav-item${active ? ' is-current' : ''}`}
+                  key={label}
+                  aria-current={active ? 'page' : undefined}
+                  aria-disabled="true"
+                  aria-label={`${label}, not available yet`}
+                  title={`${label} is not available yet`}
+                  data-testid={`nav-item-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
+                >
+                  <Icon size={15} strokeWidth={1.8} aria-hidden="true" />
+                  <span>{label}</span>
+                </div>
+              ))}
+            </section>
+          ))}
+        </nav>
+        <div className="account-sidebar-bottom">
+          <a
+            className="account-telegram"
+            href="https://t.me/+7LuolzxLwjQwMGU5"
+            title="Join the Loofy.cc Telegram community"
+            data-testid="link-telegram"
+          >
+            <Send size={15} strokeWidth={1.8} aria-hidden="true" />
+            <span>Join Telegram</span>
+          </a>
+          <div className="account-sidebar-profile-wrap" ref={sidebarAccountMenuRef}>
+            {isSidebarAccountMenuOpen && (
+              <div className="account-sidebar-profile-menu" role="menu" aria-label="Account menu" data-testid="sidebar-account-menu">
+                <div className="account-sidebar-profile-identity">
+                  <div className="account-avatar" aria-hidden="true">{initials}</div>
+                  <div className="account-user-copy">
+                    <div className="account-user-name">{isLoaded ? displayName : 'Loading account'}</div>
+                    <div className="account-user-email">{isLoaded ? (email || 'Email unavailable') : ' '}</div>
+                  </div>
+                </div>
+                <div className="account-sidebar-profile-divider" />
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="account-sidebar-profile-logout"
+                  onClick={() => {
+                    setIsSidebarAccountMenuOpen(false);
+                    void handleSignOut();
+                  }}
+                  disabled={isSigningOut}
+                  data-testid="sidebar-menu-sign-out"
+                >
+                  <LogOut size={14} aria-hidden="true" />
+                  {isSigningOut ? 'Logging out…' : 'Log out'}
+                </button>
+              </div>
+            )}
+            <div className="account-user-card" data-testid="account-identity">
+              <div className="account-avatar" aria-label={`Initials ${initials}`} data-testid="account-avatar">{initials}</div>
+              <div className="account-user-copy">
+                <div className="account-user-name" data-testid="text-account-name">{isLoaded ? displayName : 'Loading account'}</div>
+                <div className="account-user-email" data-testid="text-account-email">{isLoaded ? (email || 'Email unavailable') : ' '}</div>
+              </div>
+              <button
+                type="button"
+                className="account-user-menu"
+                aria-label="Open account menu"
+                aria-haspopup="menu"
+                aria-expanded={isSidebarAccountMenuOpen}
+                onClick={() => setIsSidebarAccountMenuOpen((open) => !open)}
+                data-testid="button-sidebar-account-menu"
+              >
+                <MoreVertical size={16} aria-hidden="true" />
+              </button>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      <div className="account-workspace">
+        <header className="account-topbar">
+          <div className="account-topbar-left">
+            <button
+              type="button"
+              className="account-menu-toggle"
+              aria-label={isSidebarOpen ? 'Close navigation' : 'Open navigation'}
+              aria-expanded={isSidebarOpen}
+              onClick={() => setIsSidebarOpen((open) => !open)}
+              data-testid="button-open-sidebar"
+            >
+              {isSidebarOpen ? <X size={16} /> : <Menu size={16} />}
+            </button>
+            <button
+              type="button"
+              className="account-desktop-sidebar-toggle"
+              aria-label={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-pressed={isSidebarCollapsed}
+              onClick={() => setIsSidebarCollapsed((collapsed) => !collapsed)}
+              data-testid="button-toggle-sidebar"
+            >
+              {isSidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+            </button>
+            <div className="account-crumb" data-testid="text-current-section">Dashboard <span>/</span> Home</div>
+          </div>
+          <div className="account-topbar-right">
+            <div className="account-balance-pill" aria-label="Wallet balance unavailable because wallet data is not connected" data-testid="account-balance">
+              <span>Balance</span><strong aria-hidden="true">—</strong>
+            </div>
+            <button
+              type="button"
+              className="account-theme-toggle"
+              aria-label={`Switch to ${isLightMode ? 'dark' : 'light'} mode`}
+              aria-pressed={isLightMode}
+              onClick={() => setIsLightMode((light) => !light)}
+              data-testid="button-theme-toggle"
+            >
+              {isLightMode ? <Moon size={15} /> : <Sun size={15} />}
+            </button>
+            <div className="account-menu-wrap" ref={accountMenuRef}>
+              <button
+                type="button"
+                className="account-avatar-trigger"
+                aria-label="Open account menu"
+                aria-haspopup="menu"
+                aria-expanded={isAccountMenuOpen}
+                onClick={() => setIsAccountMenuOpen((open) => !open)}
+                data-testid="button-account-menu"
+              >
+                <span className="account-avatar account-topbar-avatar" aria-hidden="true">{initials}</span>
+                <ChevronDown size={12} aria-hidden="true" />
+              </button>
+              {isAccountMenuOpen && (
+                <div className="account-dropdown" role="menu" aria-label="Account menu" data-testid="account-menu">
+                  <div className="account-dropdown-identity">
+                    <span className="account-avatar account-dropdown-avatar" aria-hidden="true">{initials}</span>
+                    <span className="account-dropdown-copy">
+                      <strong>{isLoaded ? displayName : 'Loading account'}</strong>
+                      <small>{isLoaded ? (email || 'Email unavailable') : ''}</small>
+                    </span>
+                  </div>
+                  <div className="account-dropdown-divider" />
+                  <div className="account-dropdown-inert" role="menuitem" aria-disabled="true" title="Account Management is not available yet">
+                    <Settings size={14} aria-hidden="true" />
+                    <span>Account Management</span>
+                  </div>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="account-dropdown-logout"
+                    onClick={() => {
+                      setIsAccountMenuOpen(false);
+                      void handleSignOut();
+                    }}
+                    disabled={isSigningOut}
+                    data-testid="menu-sign-out"
+                  >
+                    <LogOut size={14} aria-hidden="true" />
+                    {isSigningOut ? 'Logging out…' : 'Log out'}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        </header>
+        <section className="account-main">
+          <div className="account-content">
+            {!isLoaded ? (
+              <div className="account-loading" aria-label="Loading account" data-testid="account-loading">
+                <div className="account-loading-line" style={{ width: 82 }} />
+                <div className="account-loading-line" style={{ width: 280, height: 36, marginTop: 19 }} />
+                <div className="account-loading-line" style={{ width: 220, marginTop: 13 }} />
+              </div>
+            ) : (
+              <>
+                <div className="account-eyebrow"><span className="account-eyebrow-mark" /> Loofy.cc account</div>
+                <h1 className="account-heading" data-testid="text-account-greeting">
+                  Good to see you{user?.firstName ? `, ${user.firstName}` : ''}.
+                </h1>
+                <p className="account-subheading">
+                  Your account space is ready. Navigation is being prepared for what comes next.
+                </p>
+                <div className="account-empty-frame" data-testid="account-shell-placeholder">
+                  <div className="account-empty-inner">
+                    <div className="account-empty-symbol"><ChevronRight size={18} strokeWidth={1.7} /></div>
+                    <h2 className="account-empty-title">Your dashboard starts here</h2>
+                    <p className="account-empty-note">Account tools will appear here when they are ready.</p>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+        </section>
+        <LegalFooter className="account-footer" />
+      </div>
     </main>
   );
 }

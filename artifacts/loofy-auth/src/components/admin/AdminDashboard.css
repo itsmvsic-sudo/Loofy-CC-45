@@ -228,6 +228,15 @@
 .loofy-empty-mark { display: grid; width: 32px; height: 32px; place-items: center; margin-bottom: 10px; border: 1px solid #34413b; border-radius: 9px; background: #1b2420; color: #a0b8aa; }
 .loofy-empty strong { color: #c8d2cc; font-size: 11px; font-weight: 650; }
 .loofy-empty p { margin: 5px 0 0; color: #75827b; font-size: 10px; line-height: 1.5; }
+.loofy-announcement-form { max-width: 780px; }
+.loofy-announcement-submit { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.loofy-announcement-submit > span { color: #748078; font-size: 9px; }
+.loofy-announcement-list { display: flex; flex-direction: column; gap: 8px; }
+.loofy-announcement-card { border: 1px solid var(--admin-border-soft); border-radius: 7px; background: var(--admin-panel-raised); padding: 12px; }
+.loofy-announcement-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.loofy-announcement-card h3 { margin: 0; color: var(--admin-text); font-size: 12px; font-weight: 700; }
+.loofy-announcement-card time, .loofy-announcement-card small { color: var(--admin-muted); font-size: 9px; }
+.loofy-announcement-card p { margin: 8px 0; color: var(--admin-text); font-size: 10px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
 .loofy-stack { display: flex; flex-direction: column; gap: 11px; }
 .loofy-inventory-grid { display: grid; grid-template-columns: minmax(220px, .75fr) minmax(300px, 1.4fr); gap: 10px; }
 .loofy-form-card { display: flex; min-width: 0; flex-direction: column; align-items: stretch; gap: 10px; border: 1px solid #2a3531; border-radius: 7px; background: #111615; padding: 13px; }

@@ -261,6 +261,33 @@ export interface AdminManualDepositHistoryResponse {
   offset: number;
 }
 
+export interface Announcement {
+  id: number;
+  title: string;
+  message: string;
+  publishedAt: string;
+}
+
+export type AdminAnnouncement = Announcement & {
+  createdBy: string;
+  createdAt: string;
+};
+
+export interface AnnouncementInput {
+  /**
+     * @minLength 1
+     * @maxLength 120
+     */
+  title: string;
+  /**
+     * @minLength 1
+     * @maxLength 3000
+     */
+  message: string;
+}
+
+export type AccountAnnouncements = Announcement[];
+
 export type AdminDataStats = {
   openTickets: number;
   pendingApplications: number;
@@ -279,6 +306,7 @@ export interface AdminData {
   orders: AdminOrder[];
   redeemCodes: AdminRedeemCode[];
   manualRequests: AdminManualDeposit[];
+  announcements: AdminAnnouncement[];
   settings: AdminSettings;
 }
 

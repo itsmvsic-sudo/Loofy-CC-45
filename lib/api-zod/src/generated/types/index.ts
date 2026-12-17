@@ -6,9 +6,11 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './accountAnnouncements';
 export * from './adminActionInput';
 export * from './adminActionInputAction';
 export * from './adminActionResult';
+export * from './adminAnnouncement';
 export * from './adminApplication';
 export * from './adminBase';
 export * from './adminCard';
@@ -37,6 +39,8 @@ export * from './adminUserDetailUser';
 export * from './adminUserDirectory';
 export * from './adminUserOrder';
 export * from './adminUserSummary';
+export * from './announcement';
+export * from './announcementInput';
 export * from './apiError';
 export * from './captchaChallengeResponse';
 export * from './captchaVerificationInput';

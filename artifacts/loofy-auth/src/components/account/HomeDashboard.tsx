@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'wouter';
+import { useGetAccountAnnouncements } from '@workspace/api-client-react';
 import {
   Activity,
   Bell,
@@ -87,6 +88,10 @@ function EmptyPanel({
 
 export function HomeDashboard({ balanceUsd, depositStats }: HomeDashboardProps) {
   const [activeTab, setActiveTab] = useState<DashboardTab>('Overview');
+  const announcementsQuery = useGetAccountAnnouncements({
+    query: { staleTime: 0, refetchOnMount: 'always', refetchOnWindowFocus: true },
+  });
+  const announcements = announcementsQuery.data ?? [];
 
   const metricsByTab: Record<DashboardTab, Metric[]> = {
     Overview: [
@@ -222,6 +227,13 @@ export function HomeDashboard({ balanceUsd, depositStats }: HomeDashboardProps) 
           font-size: 13px;
           line-height: 1.4;
         }
+        .loofy-home-announcement-list { display: grid; gap: 8px; margin-top: 13px; }
+        .loofy-home-announcement-entry { border: 1px solid var(--lh-line); border-radius: 8px; background: var(--lh-panel-hi); padding: 12px 14px; }
+        .loofy-home-announcement-entry h3 { margin: 0; color: var(--lh-ink); font-size: 13px; font-weight: 700; line-height: 1.4; }
+        .loofy-home-announcement-entry p { margin: 6px 0 0; color: var(--lh-muted); font-size: 12px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+        .loofy-home-announcement-entry time { display: block; margin-top: 8px; color: var(--lh-dim); font-size: 10px; }
+        .loofy-home-announcement-error { display: flex; min-height: 50px; align-items: center; justify-content: space-between; gap: 10px; margin-top: 13px; border: 1px solid var(--lh-line); border-radius: 8px; background: var(--lh-panel-hi); padding: 9px 14px; color: var(--lh-muted); font-size: 12px; }
+        .loofy-home-announcement-error button { border: 1px solid var(--lh-line); border-radius: 5px; background: var(--lh-panel); padding: 5px 8px; color: var(--lh-ink); font: inherit; font-size: 11px; cursor: pointer; }
         .loofy-home-unavailable {
           flex: 0 0 auto;
           border: 1px solid var(--lh-line);
@@ -481,9 +493,28 @@ export function HomeDashboard({ balanceUsd, depositStats }: HomeDashboardProps) 
           <div className="loofy-home-announcement-copy">
             <h2 className="loofy-home-panel-title" id="loofy-announcements-title">Announcements</h2>
           </div>
-          <span className="loofy-home-unavailable">Unavailable</span>
+          <span className="loofy-home-unavailable">{announcementsQuery.isLoading ? 'Loading' : announcementsQuery.isError ? 'Unavailable' : announcements.length ? `${announcements.length} published` : 'No notices'}</span>
         </div>
-        <div className="loofy-home-announcement-inset" role="status" data-testid="status-announcements">No announcements available.</div>
+        {announcementsQuery.isLoading ? (
+          <div className="loofy-home-announcement-inset" role="status" data-testid="status-announcements">Loading announcements…</div>
+        ) : announcementsQuery.isError ? (
+          <div className="loofy-home-announcement-error" role="alert" data-testid="status-announcements">
+            <span>Announcements could not be loaded.</span>
+            <button type="button" onClick={() => void announcementsQuery.refetch()}>Try again</button>
+          </div>
+        ) : announcements.length ? (
+          <div className="loofy-home-announcement-list" data-testid="status-announcements">
+            {announcements.map((announcement) => (
+              <article className="loofy-home-announcement-entry" key={announcement.id} data-testid={`account-announcement-${announcement.id}`}>
+                <h3>{announcement.title}</h3>
+                <p>{announcement.message}</p>
+                <time dateTime={announcement.publishedAt}>{new Date(announcement.publishedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</time>
+              </article>
+            ))}
+          </div>
+        ) : (
+          <div className="loofy-home-announcement-inset" role="status" data-testid="status-announcements">No announcements have been published.</div>
+        )}
       </section>
 
       <section className="loofy-home-balance" aria-labelledby="loofy-balance-title" data-testid="panel-balance">

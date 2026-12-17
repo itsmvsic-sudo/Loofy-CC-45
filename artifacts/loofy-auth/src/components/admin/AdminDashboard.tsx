@@ -7,11 +7,13 @@ import {
   getGetAdminUserQueryKey,
   getGetAdminUsersQueryKey,
   getGetAdminTicketQueryKey,
+  getGetAccountAnnouncementsQueryKey,
   useGetAdminData,
   useGetAdminManualDepositHistory,
   useGetAdminUser,
   useGetAdminUsers,
   useGetAdminTicket,
+  usePublishAnnouncement,
   useCreateAdminUserAdjustment,
   useGrantAdminUserRole,
   usePerformAdminAction,
@@ -30,6 +32,7 @@ import {
   Inbox,
   Layers3,
   LoaderCircle,
+  Megaphone,
   PackageOpen,
   Plus,
   RefreshCw,
@@ -42,7 +45,7 @@ import {
 } from 'lucide-react';
 import './AdminDashboard.css';
 
-type SectionKey = 'overview' | 'support' | 'applications' | 'inventory' | 'payments' | 'orders' | 'codes' | 'users';
+type SectionKey = 'overview' | 'support' | 'applications' | 'inventory' | 'payments' | 'orders' | 'codes' | 'users' | 'announcements';
 type DepositDecisionStatus = 'approved' | 'rejected';
 const DEPOSIT_HISTORY_PAGE_SIZE = 25;
 
@@ -55,6 +58,7 @@ const navItems: Array<{ id: SectionKey; label: string; icon: typeof Inbox }> = [
   { id: 'orders', label: 'Card orders', icon: ClipboardList },
   { id: 'codes', label: 'Redeem codes', icon: Ticket },
   { id: 'users', label: 'User accounts', icon: UserRound },
+  { id: 'announcements', label: 'Announcements', icon: Megaphone },
 ];
 
 const money = (amount: number) => `$${Number(amount || 0).toFixed(2)}`;
@@ -88,6 +92,7 @@ export function AdminDashboard() {
   const action = usePerformAdminAction();
   const adjustmentAction = useCreateAdminUserAdjustment();
   const grantAdminAction = useGrantAdminUserRole();
+  const announcementAction = usePublishAnnouncement();
   const [section, setSection] = useState<SectionKey>('overview');
   const [search, setSearch] = useState('');
   const [userSearchDraft, setUserSearchDraft] = useState('');
@@ -117,6 +122,8 @@ export function AdminDashboard() {
   const [codeAmount, setCodeAmount] = useState('');
   const [codeCount, setCodeCount] = useState('1');
   const [codeExpiry, setCodeExpiry] = useState('');
+  const [announcementTitle, setAnnouncementTitle] = useState('');
+  const [announcementMessage, setAnnouncementMessage] = useState('');
 
   const userParams = useMemo(
     () => ({ page: userPage, pageSize: 10, ...(userSearch ? { query: userSearch } : {}) }),
@@ -228,6 +235,28 @@ export function AdminDashboard() {
     }
     const done = await runAction({ action: 'create_redeem_codes', amountUsd, count, ...(expiresInDays ? { expiresInDays } : {}) });
     if (done) { setCodeAmount(''); setCodeCount('1'); setCodeExpiry(''); }
+  };
+  const submitAnnouncement = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const title = announcementTitle.trim();
+    const message = announcementMessage.trim();
+    if (!title || !message) {
+      setToast({ tone: 'error', text: 'Enter both a title and a message before publishing.' });
+      return;
+    }
+    setToast(null);
+    try {
+      await announcementAction.mutateAsync({ data: { title, message } });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: getGetAdminDataQueryKey() }),
+        queryClient.invalidateQueries({ queryKey: getGetAccountAnnouncementsQueryKey() }),
+      ]);
+      setAnnouncementTitle('');
+      setAnnouncementMessage('');
+      setToast({ tone: 'success', text: 'Announcement published to account dashboards.' });
+    } catch (error) {
+      setToast({ tone: 'error', text: errorMessage(error) });
+    }
   };
   const submitUserAdjustment = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -405,6 +434,24 @@ export function AdminDashboard() {
             <div className="loofy-overview-bottom"><div className="loofy-panel loofy-mini-panel"><span className="loofy-overline">Inventory</span><strong>{data.bases.length} active bases</strong><p>{data.stats.availableCards.toLocaleString()} cards available across the catalog.</p><button className="loofy-text-button" onClick={() => setSection('inventory')}>Manage inventory <ChevronRight size={14} /></button></div><div className="loofy-panel loofy-mini-panel"><span className="loofy-overline">Code ledger</span><strong>{data.stats.unusedRedeemCodes.toLocaleString()} unused codes</strong><p>Create, inspect, or revoke redeem codes from the ledger.</p><button className="loofy-text-button" onClick={() => setSection('codes')}>Open code ledger <ChevronRight size={14} /></button></div><div className="loofy-panel loofy-mini-panel"><span className="loofy-overline">Deposit settings</span><strong>Apple Pay, Zelle & more</strong><p>Manage recipient details, minimum amounts, and pending transfer decisions.</p><button className="loofy-text-button" onClick={() => setSection('payments')}>Manage deposit settings <ChevronRight size={14} /></button></div></div>
         </>}
         {section === 'support' && <>{renderTickets()}</>}
+        {section === 'announcements' && <div className="loofy-stack">
+          <section className="loofy-panel">
+            <PanelTitle eyebrow="Account updates" title="Publish an announcement" detail="Publishing makes this notice visible on every customer’s account dashboard immediately." />
+            <form className="loofy-form-card loofy-announcement-form" onSubmit={submitAnnouncement}>
+              <label>Title<input value={announcementTitle} onChange={(event) => setAnnouncementTitle(event.target.value)} maxLength={120} required placeholder="A short announcement title" data-testid="input-announcement-title" /></label>
+              <label>Message<textarea value={announcementMessage} onChange={(event) => setAnnouncementMessage(event.target.value)} maxLength={3000} rows={5} required placeholder="Write the notice customers should see" data-testid="input-announcement-message" /></label>
+              <div className="loofy-announcement-submit"><span>Published notices cannot be edited or removed.</span><button type="submit" className="loofy-button loofy-button-primary" disabled={announcementAction.isPending || !announcementTitle.trim() || !announcementMessage.trim()} data-testid="publish-announcement">{announcementAction.isPending ? <LoaderCircle size={14} className="loofy-spin" /> : <Megaphone size={14} />} Publish announcement</button></div>
+            </form>
+          </section>
+          <section className="loofy-panel">
+            <PanelTitle eyebrow="Customer-facing notices" title="Published announcements" detail="The newest announcements appear first on account dashboards." count={`${data.announcements.length} published`} />
+            {data.announcements.length ? <div className="loofy-announcement-list" data-testid="admin-announcement-list">{data.announcements.map((announcement) => <article className="loofy-announcement-card" key={announcement.id} data-testid={`admin-announcement-${announcement.id}`}>
+              <div className="loofy-announcement-card-heading"><h3>{announcement.title}</h3><time>{dateLabel(announcement.publishedAt)}</time></div>
+              <p>{announcement.message}</p>
+              <small>Published by {announcement.createdBy}</small>
+            </article>)}</div> : <EmptyState title="No announcements published" detail="Publish a notice above to share it on customer dashboards." />}
+          </section>
+        </div>}
         {section === 'applications' && <section className="loofy-panel"><PanelTitle eyebrow="Access control" title="Seller & reseller applications" detail="Approve or reject an application after reviewing the applicant’s message." count={`${data.applications.length} records`} />{data.applications.length ? <div className="loofy-table-wrap"><table><thead><tr><th>Applicant</th><th>Requested role</th><th>Message</th><th>Submitted</th><th>Status</th><th>Decision</th></tr></thead><tbody>{data.applications.map((app) => <tr key={app.id} data-testid={`row-application-${app.id}`}><td className="loofy-mono">{app.userId}<small>Application #{app.id}</small></td><td><span className="loofy-role-tag">{app.role}</span></td><td className="loofy-message-cell">{app.message || <span className="loofy-subtle">No message provided</span>}</td><td className="loofy-subtle">{dateLabel(app.createdAt)}</td><td><StatusPill status={app.status} /></td><td><div className="loofy-row-actions"><button className="loofy-button loofy-button-small loofy-button-primary" disabled={action.isPending || app.status.toLowerCase() !== 'pending'} onClick={() => void runAction({ action: 'review_application', id: app.id, status: 'approved' })}><Check size={13} /> Approve</button><button className="loofy-button loofy-button-small loofy-button-danger" disabled={action.isPending || app.status.toLowerCase() !== 'pending'} onClick={() => void runAction({ action: 'review_application', id: app.id, status: 'rejected' })}><X size={13} /> Reject</button></div></td></tr>)}</tbody></table></div> : <EmptyState title="No applications yet" detail="Seller and reseller applications will be listed here." />}</section>}
         {section === 'inventory' && <div className="loofy-stack"><section className="loofy-panel"><PanelTitle eyebrow="Card catalog" title="Bases & serial inventory" detail="Create a base, then add serials in bulk. Import accepts plain text or CSV files." count={`${data.stats.availableCards.toLocaleString()} available`} /><div className="loofy-inventory-grid"><form className="loofy-form-card" onSubmit={submitBase}><h3><Plus size={15} /> Create a base</h3><label>Base name<input value={baseName} onChange={(event) => setBaseName(event.target.value)} maxLength={80} required placeholder="e.g. General purpose" data-testid="input-base-name" /></label><label>Description<textarea value={baseDescription} onChange={(event) => setBaseDescription(event.target.value)} maxLength={500} rows={2} placeholder="Short internal description" data-testid="input-base-description" /></label><label>Default card price<input type="number" min="0.01" max="10000" step="0.01" value={basePrice} onChange={(event) => setBasePrice(event.target.value)} required data-testid="input-card-price" /></label><button className="loofy-button loofy-button-primary" disabled={action.isPending} type="submit"><Plus size={14} /> Create base</button></form>
             <form className="loofy-form-card loofy-bulk-card" onSubmit={submitSerials}><h3><ArrowDownToLine size={15} /> Bulk add serials</h3><label>Selected base<select value={selectedBase} onChange={(event) => setSelectedBase(event.target.value)} required data-testid="select-card-base"><option value="">Choose a base</option>{data.bases.map((base) => <option key={base.id} value={base.name}>{base.name}</option>)}</select></label><div className="loofy-inline-fields"><label>Per-card price<input type="number" min="0.01" max="10000" step="0.01" value={basePrice} onChange={(event) => setBasePrice(event.target.value)} data-testid="input-bulk-price" /></label><label className="loofy-file-label">Import .txt / .csv<input ref={fileInput} type="file" accept=".txt,.csv,text/plain,text/csv" onChange={async (event) => { const file = event.target.files?.[0]; if (file) setSerialText(await file.text()); }} data-testid="input-serial-file" /></label></div><label>Serials <span className="loofy-label-note">one item per line</span><textarea className="loofy-serial-textarea" value={serialText} onChange={(event) => setSerialText(event.target.value)} rows={5} placeholder={'Serial number 1\\nSerial number 2'} data-testid="textarea-serials" /></label><div className="loofy-parse-summary"><span>{serialLines.length} lines</span><span className="good">{validSerials.length} valid</span><span className={duplicateCount ? 'warn' : ''}>{duplicateCount} duplicates</span><span className={invalidCount ? 'bad' : ''}>{invalidCount} invalid</span></div>{serialError && <p className="loofy-inline-error" role="alert">{serialError}</p>}<button className="loofy-button loofy-button-primary" disabled={action.isPending || !validSerials.length} type="submit"><ArrowDownToLine size={14} /> Add {validSerials.length} serials</button></form></div></section>

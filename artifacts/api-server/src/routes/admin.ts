@@ -10,6 +10,7 @@ import {
 import {
   cardBasesTable,
   cardInventoryTable,
+  accountAnnouncementsTable,
   balanceAdjustmentsTable,
   db,
   giftCardOrdersTable,
@@ -21,6 +22,11 @@ import {
   roleApplicationsTable,
 } from "@workspace/db";
 import { getAccountBalance } from "../lib/account-balance";
+import {
+  PublishAnnouncementBody,
+  PublishAnnouncementResponse,
+  GetAccountAnnouncementsResponse,
+} from "@workspace/api-zod";
 
 const router: IRouter = Router();
 const MAX_BULK_CARDS = 1000;
@@ -62,6 +68,32 @@ function validAmount(value: unknown, max = 100000): number | null {
 function adminError(res: Response, status: number, error: string) {
   res.status(status).json({ error });
 }
+
+router.get("/account/announcements", async (req, res): Promise<void> => {
+  const { userId } = getAuth(req);
+  if (!userId) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+
+  try {
+    const rows = await db
+      .select()
+      .from(accountAnnouncementsTable)
+      .orderBy(desc(accountAnnouncementsTable.publishedAt), desc(accountAnnouncementsTable.id))
+      .limit(100);
+    res.set("Cache-Control", "private, no-store, max-age=0");
+    res.json(GetAccountAnnouncementsResponse.parse(rows.map((row) => ({
+      id: row.id,
+      title: row.title,
+      message: row.message,
+      publishedAt: row.publishedAt,
+    }))));
+  } catch (err) {
+    req.log.error({ err }, "Failed to load account announcements");
+    res.status(500).json({ error: "Could not load announcements right now." });
+  }
+});
 
 router.use("/admin", async (req, res, next): Promise<void> => {
   const { userId } = getAuth(req);
@@ -277,6 +309,7 @@ router.get("/admin/data", async (req, res): Promise<void> => {
       allOrders,
       allRedeemCodes,
       manualRequests,
+      announcements,
     ] = await Promise.all([
       db.select().from(supportTicketsTable).orderBy(desc(supportTicketsTable.updatedAt)).limit(100),
       db.select().from(roleApplicationsTable).orderBy(desc(roleApplicationsTable.createdAt)).limit(100),
@@ -294,6 +327,9 @@ router.get("/admin/data", async (req, res): Promise<void> => {
         .where(eq(manualDepositRequestsTable.status, "pending"))
         .orderBy(desc(manualDepositRequestsTable.createdAt))
         .limit(200),
+      db.select().from(accountAnnouncementsTable)
+        .orderBy(desc(accountAnnouncementsTable.publishedAt), desc(accountAnnouncementsTable.id))
+        .limit(100),
     ]);
 
     const messages = tickets.length
@@ -412,11 +448,57 @@ router.get("/admin/data", async (req, res): Promise<void> => {
         status: request.status,
         createdAt: request.createdAt.toISOString(),
       })),
+      announcements: announcements.map((announcement) => ({
+        id: announcement.id,
+        title: announcement.title,
+        message: announcement.message,
+        createdBy: announcement.createdBy,
+        createdAt: announcement.createdAt.toISOString(),
+        publishedAt: announcement.publishedAt.toISOString(),
+      })),
       settings,
     });
   } catch (err) {
     req.log.error({ err }, "Failed to load admin dashboard data");
     res.status(500).json({ error: "Failed to load admin dashboard data." });
+  }
+});
+
+router.post("/admin/announcements", async (req, res): Promise<void> => {
+  const parsed = PublishAnnouncementBody.safeParse(req.body);
+  if (!parsed.success) {
+    adminError(res, 400, "Enter a title and message within the length limits.");
+    return;
+  }
+  const createdBy = getAuth(req).userId;
+  if (!createdBy) {
+    adminError(res, 401, "Authentication required.");
+    return;
+  }
+  const title = parsed.data.title.trim();
+  const message = parsed.data.message.trim();
+  if (!title || !message) {
+    adminError(res, 400, "Enter a title and message.");
+    return;
+  }
+
+  try {
+    const [announcement] = await db
+      .insert(accountAnnouncementsTable)
+      .values({ title, message, createdBy })
+      .returning();
+    res.set("Cache-Control", "no-store, max-age=0");
+    res.status(201).json(PublishAnnouncementResponse.parse({
+      id: announcement.id,
+      title: announcement.title,
+      message: announcement.message,
+      createdBy: announcement.createdBy,
+      createdAt: announcement.createdAt,
+      publishedAt: announcement.publishedAt,
+    }));
+  } catch (err) {
+    req.log.error({ err }, "Failed to publish account announcement");
+    res.status(500).json({ error: "Could not publish this announcement." });
   }
 });
 

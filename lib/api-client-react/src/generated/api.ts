@@ -25,8 +25,10 @@ import type {
 } from '@tanstack/react-query';
 
 import type {
+  AccountAnnouncements,
   AdminActionInput,
   AdminActionResult,
+  AdminAnnouncement,
   AdminData,
   AdminManualDepositHistoryResponse,
   AdminTicketDetail,
@@ -34,6 +36,7 @@ import type {
   AdminUserAdjustmentResult,
   AdminUserDetail,
   AdminUserDirectory,
+  AnnouncementInput,
   ApiError,
   CaptchaChallengeResponse,
   CaptchaVerificationInput,
@@ -524,6 +527,107 @@ export const useCreateManualDepositRequest = <TError = ErrorType<ApiError>,
       return useMutation(getCreateManualDepositRequestMutationOptions(options), queryClient);
     }
 
+export const getGetAccountAnnouncementsUrl = () => {
+
+
+
+
+  return `/api/account/announcements`
+}
+
+/**
+ * @summary Load published account announcements
+ */
+export const getAccountAnnouncements = async ( options?: Parameters<typeof customFetch>[1]): Promise<AccountAnnouncements> => {
+
+  return customFetch<AccountAnnouncements>(getGetAccountAnnouncementsUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAccountAnnouncementsQueryKey = () => {
+    return [
+    `/api/account/announcements`
+    ] as const;
+    }
+
+
+export const getGetAccountAnnouncementsQueryOptions = <TData = Awaited<ReturnType<typeof getAccountAnnouncements>>, TError = ErrorType<ApiError>>( options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountAnnouncements>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAccountAnnouncementsQueryKey();
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAccountAnnouncements>>> = ({ signal }) => getAccountAnnouncements({ signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAccountAnnouncements>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAccountAnnouncementsQueryResult = NonNullable<Awaited<ReturnType<typeof getAccountAnnouncements>>>
+export type GetAccountAnnouncementsQueryError = ErrorType<ApiError>
+
+
+/** @summary Load published account announcements */
+export function useGetAccountAnnouncements<TData = Awaited<ReturnType<typeof getAccountAnnouncements>>, TError = ErrorType<ApiError>>(
+  options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountAnnouncements>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountAnnouncements>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountAnnouncements>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Load published account announcements */
+export function useGetAccountAnnouncements<TData = Awaited<ReturnType<typeof getAccountAnnouncements>>, TError = ErrorType<ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountAnnouncements>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAccountAnnouncements>>,
+          TError,
+          Awaited<ReturnType<typeof getAccountAnnouncements>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Load published account announcements */
+export function useGetAccountAnnouncements<TData = Awaited<ReturnType<typeof getAccountAnnouncements>>, TError = ErrorType<ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountAnnouncements>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary Load published account announcements */
+export function useGetAccountAnnouncements<TData = Awaited<ReturnType<typeof getAccountAnnouncements>>, TError = ErrorType<ApiError>>(
+  options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAccountAnnouncements>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAccountAnnouncementsQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
 export const getGetAdminDataUrl = () => {
 
 
@@ -624,6 +728,78 @@ export function useGetAdminData<TData = Awaited<ReturnType<typeof getAdminData>>
 
 
 
+
+export const getPublishAnnouncementUrl = () => {
+
+
+
+
+  return `/api/admin/announcements`
+}
+
+/**
+ * @summary Publish an announcement to account dashboards
+ */
+export const publishAnnouncement = async (announcementInput: AnnouncementInput, options?: Parameters<typeof customFetch>[1]): Promise<AdminAnnouncement> => {
+
+  return customFetch<AdminAnnouncement>(getPublishAnnouncementUrl(),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(announcementInput)
+  }
+);}
+
+
+
+
+
+export const getPublishAnnouncementMutationKey = () => ['publishAnnouncement'] as const;
+
+export const getPublishAnnouncementMutationOptions = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishAnnouncement>>, TError,PublishAnnouncementMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+): UseMutationOptions<Awaited<ReturnType<typeof publishAnnouncement>>, TError,PublishAnnouncementMutationVariables, TContext> => {
+
+const mutationKey = getPublishAnnouncementMutationKey();
+const {mutation: mutationOptions, request: requestOptions} = options ?
+      options.mutation && 'mutationKey' in options.mutation && options.mutation.mutationKey ?
+      options
+      : {...options, mutation: {...options.mutation, mutationKey}}
+      : {mutation: { mutationKey, }, request: undefined};
+
+
+
+
+      const mutationFn: MutationFunction<Awaited<ReturnType<typeof publishAnnouncement>>, PublishAnnouncementMutationVariables> = (props) => {
+          const {data} = props ?? {};
+
+          return  publishAnnouncement(data,requestOptions)
+        }
+
+
+
+
+
+
+  return  { mutationFn, ...mutationOptions }}
+
+    export type PublishAnnouncementMutationResult = NonNullable<Awaited<ReturnType<typeof publishAnnouncement>>>
+    export type PublishAnnouncementMutationBody = BodyType<AnnouncementInput>
+    export type PublishAnnouncementMutationError = ErrorType<ApiError>
+    export type PublishAnnouncementMutationVariables = {data: BodyType<AnnouncementInput>}
+
+    /** @summary Publish an announcement to account dashboards */
+export const usePublishAnnouncement = <TError = ErrorType<ApiError>,
+    TContext = unknown>(options?: { mutation?:UseMutationOptions<Awaited<ReturnType<typeof publishAnnouncement>>, TError,PublishAnnouncementMutationVariables, TContext>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient): UseMutationResult<
+        Awaited<ReturnType<typeof publishAnnouncement>>,
+        TError,
+        PublishAnnouncementMutationVariables,
+        TContext
+      > => {
+      return useMutation(getPublishAnnouncementMutationOptions(options), queryClient);
+    }
 
 export const getGetAdminManualDepositHistoryUrl = (params: GetAdminManualDepositHistoryParams,) => {
   const normalizedParams = new URLSearchParams();

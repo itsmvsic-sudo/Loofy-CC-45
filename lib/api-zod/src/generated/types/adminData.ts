@@ -5,6 +5,7 @@
  * API specification
  * OpenAPI spec version: 0.1.0
  */
+import type { AdminAnnouncement } from './adminAnnouncement';
 import type { AdminApplication } from './adminApplication';
 import type { AdminBase } from './adminBase';
 import type { AdminCard } from './adminCard';
@@ -24,5 +25,6 @@ export interface AdminData {
   orders: AdminOrder[];
   redeemCodes: AdminRedeemCode[];
   manualRequests: AdminManualDeposit[];
+  announcements: AdminAnnouncement[];
   settings: AdminSettings;
 }

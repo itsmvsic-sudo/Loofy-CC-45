@@ -112,6 +112,22 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /account/announcements:
+    get:
+      operationId: getAccountAnnouncements
+      tags: [admin]
+      summary: Load published account announcements
+      responses:
+        "200":
+          description: Published announcements, newest first
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AccountAnnouncements" }
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiError" }
   /admin/data:
     get:
       operationId: getAdminData
@@ -136,6 +152,37 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /admin/announcements:
+    post:
+      operationId: publishAnnouncement
+      tags: [admin]
+      summary: Publish an announcement to account dashboards
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AnnouncementInput" }
+      responses:
+        "201":
+          description: Announcement published
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminAnnouncement" }
+        "400":
+          description: Invalid title or message
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiError" }
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiError" }
+        "403":
+          description: Admin role required
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiError" }
   /admin/manual-deposits/history:
     get:
       operationId: getAdminManualDepositHistory
@@ -587,6 +634,31 @@ components:
         limit: { type: integer }
         offset: { type: integer }
       required: [items, total, limit, offset]
+    Announcement:
+      type: object
+      properties:
+        id: { type: integer }
+        title: { type: string }
+        message: { type: string }
+        publishedAt: { type: string, format: date-time }
+      required: [id, title, message, publishedAt]
+    AdminAnnouncement:
+      allOf:
+        - $ref: "#/components/schemas/Announcement"
+        - type: object
+          properties:
+            createdBy: { type: string }
+            createdAt: { type: string, format: date-time }
+          required: [createdBy, createdAt]
+    AnnouncementInput:
+      type: object
+      properties:
+        title: { type: string, minLength: 1, maxLength: 120 }
+        message: { type: string, minLength: 1, maxLength: 3000 }
+      required: [title, message]
+    AccountAnnouncements:
+      type: array
+      items: { $ref: "#/components/schemas/Announcement" }
     AdminData:
       type: object
       properties:
@@ -607,8 +679,9 @@ components:
         orders: { type: array, items: { $ref: "#/components/schemas/AdminOrder" } }
         redeemCodes: { type: array, items: { $ref: "#/components/schemas/AdminRedeemCode" } }
         manualRequests: { type: array, items: { $ref: "#/components/schemas/AdminManualDeposit" } }
+        announcements: { type: array, items: { $ref: "#/components/schemas/AdminAnnouncement" } }
         settings: { $ref: "#/components/schemas/AdminSettings" }
-      required: [stats, tickets, applications, bases, cards, orders, redeemCodes, manualRequests, settings]
+      required: [stats, tickets, applications, bases, cards, orders, redeemCodes, manualRequests, announcements, settings]
     AdminActionInput:
       type: object
       properties:

@@ -115,6 +115,18 @@ export const CreateManualDepositRequestResponse = zod.object({
 
 
 /**
+ * @summary Load published account announcements
+ */
+export const GetAccountAnnouncementsResponseItem = zod.object({
+  "id": zod.int(),
+  "title": zod.string(),
+  "message": zod.string(),
+  "publishedAt": zod.coerce.date()
+})
+export const GetAccountAnnouncementsResponse = zod.array(GetAccountAnnouncementsResponseItem)
+
+
+/**
  * @summary Load admin dashboard data
  */
 export const getAdminDataResponseSettingsMinAmountUsdMin = 0.01;
@@ -199,6 +211,15 @@ export const GetAdminDataResponse = zod.object({
   "status": zod.string(),
   "createdAt": zod.coerce.date()
 })),
+  "announcements": zod.array(zod.object({
+  "id": zod.int(),
+  "title": zod.string(),
+  "message": zod.string(),
+  "publishedAt": zod.coerce.date()
+}).and(zod.object({
+  "createdBy": zod.string(),
+  "createdAt": zod.coerce.date()
+}))),
   "settings": zod.object({
   "cashapp": zod.string(),
   "chime": zod.string(),
@@ -207,6 +228,33 @@ export const GetAdminDataResponse = zod.object({
   "minAmountUsd": zod.number().min(getAdminDataResponseSettingsMinAmountUsdMin).max(getAdminDataResponseSettingsMinAmountUsdMax)
 })
 })
+
+
+/**
+ * @summary Publish an announcement to account dashboards
+ */
+export const publishAnnouncementBodyTitleMin = 1;
+export const publishAnnouncementBodyTitleMax = 120;
+
+export const publishAnnouncementBodyMessageMin = 1;
+export const publishAnnouncementBodyMessageMax = 3000;
+
+
+
+export const PublishAnnouncementBody = zod.object({
+  "title": zod.string().min(publishAnnouncementBodyTitleMin).max(publishAnnouncementBodyTitleMax),
+  "message": zod.string().min(publishAnnouncementBodyMessageMin).max(publishAnnouncementBodyMessageMax)
+})
+
+export const PublishAnnouncementResponse = zod.object({
+  "id": zod.int(),
+  "title": zod.string(),
+  "message": zod.string(),
+  "publishedAt": zod.coerce.date()
+}).and(zod.object({
+  "createdBy": zod.string(),
+  "createdAt": zod.coerce.date()
+}))
 
 
 /**

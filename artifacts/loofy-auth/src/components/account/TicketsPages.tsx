@@ -513,7 +513,7 @@ export function CreateTicketPage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [issueType, setIssueType] = useState('Other');
-  const [relatedType, setRelatedType] = useState('Gift Card Order');
+  const [relatedType, setRelatedType] = useState('Order');
   const [relatedRef, setRelatedRef] = useState('');
   const [subject, setSubject] = useState('');
   const [message, setMessage] = useState('');
@@ -663,7 +663,7 @@ export function CreateTicketPage() {
               onChange={(e) => setRelatedType(e.target.value)}
               data-testid="select-related-type"
             >
-              <option value="Gift Card Order">Gift Card Order</option>
+              <option value="Order">Order</option>
               <option value="Deposit">Deposit</option>
               <option value="None">None</option>
             </select>

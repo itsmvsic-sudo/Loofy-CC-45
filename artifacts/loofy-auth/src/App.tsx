@@ -52,6 +52,8 @@ import {
   CustomSignUpPage,
 } from '@/components/auth/CustomAuthPages';
 import { HomeDashboard } from '@/components/account/HomeDashboard';
+import { TelegramJoinPrompt } from '@/components/account/TelegramJoinPrompt';
+import { ReferralPage } from '@/components/account/ReferralPage';
 
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -220,6 +222,8 @@ function SignUpPage() {
 function AccountPage() {
   const { user, isLoaded } = useUser();
   const { signOut } = useClerk();
+  const [location] = useLocation();
+  const isReferralPage = stripBase(location).replace(/\/$/, '') === '/account/referral';
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -283,7 +287,7 @@ function AccountPage() {
     {
       title: 'Main',
       items: [
-        { label: 'Home', icon: House, active: true },
+        { label: 'Home', icon: House },
         { label: 'Buy Cards', icon: CreditCard },
         { label: 'Bulk Cards', icon: Package },
         { label: 'Buy Logs', icon: FileText },
@@ -378,20 +382,47 @@ function AccountPage() {
           {navGroups.map((group) => (
             <section className="account-nav-group" key={group.title} aria-label={group.title}>
               <h2 className="account-nav-heading">{group.title}</h2>
-              {group.items.map(({ label, icon: Icon, active }) => (
-                <div
-                  className={`account-nav-item${active ? ' is-current' : ''}`}
-                  key={label}
-                  aria-current={active ? 'page' : undefined}
-                  aria-disabled="true"
-                  aria-label={`${label}, not available yet`}
-                  title={`${label} is not available yet`}
-                  data-testid={`nav-item-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`}
-                >
-                  <Icon size={15} strokeWidth={1.8} aria-hidden="true" />
-                  <span>{label}</span>
-                </div>
-              ))}
+              {group.items.map(({ label, icon: Icon }) => {
+                const href = label === 'Home'
+                  ? '/account'
+                  : label === 'Referral'
+                    ? '/account/referral'
+                    : null;
+                const active = isReferralPage
+                  ? label === 'Referral'
+                  : label === 'Home' && stripBase(location).replace(/\/$/, '') === '/account';
+                const testId = `nav-item-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+
+                if (href) {
+                  return (
+                    <Link
+                      href={href}
+                      className={`account-nav-item${active ? ' is-current' : ''}`}
+                      key={label}
+                      aria-current={active ? 'page' : undefined}
+                      onClick={() => setIsSidebarOpen(false)}
+                      data-testid={testId}
+                    >
+                      <Icon size={15} strokeWidth={1.8} aria-hidden="true" />
+                      <span>{label}</span>
+                    </Link>
+                  );
+                }
+
+                return (
+                  <div
+                    className="account-nav-item"
+                    key={label}
+                    aria-disabled="true"
+                    aria-label={`${label}, not available yet`}
+                    title={`${label} is not available yet`}
+                    data-testid={testId}
+                  >
+                    <Icon size={15} strokeWidth={1.8} aria-hidden="true" />
+                    <span>{label}</span>
+                  </div>
+                );
+              })}
             </section>
           ))}
         </nav>
@@ -477,7 +508,7 @@ function AccountPage() {
             >
               {isSidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
             </button>
-            <div className="account-crumb" data-testid="text-current-section">Dashboard <span>/</span> Home</div>
+            <div className="account-crumb" data-testid="text-current-section">Dashboard <span>/</span> {isReferralPage ? 'Referral' : 'Home'}</div>
           </div>
           <div className="account-topbar-right">
             <div className="account-balance-pill" aria-label="Wallet balance unavailable because wallet data is not connected" data-testid="account-balance">
@@ -548,11 +579,12 @@ function AccountPage() {
                 <div className="account-loading-line" style={{ width: 220, marginTop: 13 }} />
               </div>
             ) : (
-              <HomeDashboard />
+              isReferralPage ? <ReferralPage /> : <HomeDashboard />
             )}
           </div>
         </section>
         <LegalFooter className="account-footer" showLegalLinks={false} />
+        {isLoaded && user?.id && <TelegramJoinPrompt userId={user.id} />}
       </div>
     </main>
   );
@@ -683,6 +715,7 @@ function ClerkProviderWithRoutes() {
         <RoutedErrorBoundary>
           <Switch>
             <Route path="/" component={HomeRedirect} />
+            <Route path="/account/referral" component={AccountRoute} />
             <Route path="/account" component={AccountRoute} />
             <Route path="/forgot-password" component={ForgotPasswordShell} />
             <Route path="/sign-in/forgot-password" component={ForgotPasswordShell} />

@@ -673,6 +673,7 @@ a { color: inherit; }
   line-height: 1.25;
   user-select: none;
 }
+.account-nav-item[href] { cursor: pointer; text-decoration: none; }
 .account-nav-item svg { flex: 0 0 auto; color: #929a97; }
 .account-nav-item.is-current { background: #242729; color: #f1f1ed; }
 .account-nav-item.is-current svg { color: #f0f1ed; }

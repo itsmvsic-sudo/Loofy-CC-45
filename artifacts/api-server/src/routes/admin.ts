@@ -4,6 +4,10 @@ import { clerkClient, getAuth } from "@clerk/express";
 import { and, asc, desc, eq, inArray, isNull, sql } from "drizzle-orm";
 import { cardsCopy } from "../lib/cards-copy";
 import {
+  GetAdminManualDepositHistoryQueryParams,
+  GetAdminManualDepositHistoryResponse,
+} from "@workspace/api-zod";
+import {
   cardBasesTable,
   cardInventoryTable,
   db,
@@ -233,6 +237,63 @@ router.get("/admin/data", async (req, res): Promise<void> => {
   } catch (err) {
     req.log.error({ err }, "Failed to load admin dashboard data");
     res.status(500).json({ error: "Failed to load admin dashboard data." });
+  }
+});
+
+router.get("/admin/manual-deposits/history", async (req, res): Promise<void> => {
+  const parsed = GetAdminManualDepositHistoryQueryParams.safeParse(req.query);
+  if (!parsed.success) {
+    adminError(res, 400, "Choose approved or rejected and a valid history page.");
+    return;
+  }
+
+  const { status, limit, offset } = parsed.data;
+  const statusCondition =
+    status === "approved"
+      ? inArray(manualDepositRequestsTable.status, ["completed", "approved"])
+      : eq(manualDepositRequestsTable.status, "rejected");
+
+  try {
+    const [countRows, requests] = await Promise.all([
+      db
+        .select({ total: sql<number>`count(*)`.mapWith(Number) })
+        .from(manualDepositRequestsTable)
+        .where(statusCondition),
+      db
+        .select()
+        .from(manualDepositRequestsTable)
+        .where(statusCondition)
+        .orderBy(
+          desc(sql`coalesce(${manualDepositRequestsTable.reviewedAt}, ${manualDepositRequestsTable.updatedAt})`),
+          desc(manualDepositRequestsTable.id),
+        )
+        .limit(limit)
+        .offset(offset),
+    ]);
+
+    const response = GetAdminManualDepositHistoryResponse.parse({
+      items: requests.map((request) => ({
+        id: request.id,
+        userId: request.userId,
+        method: request.method,
+        amountUsd: Number(request.amountUsd),
+        note: request.note,
+        recipient: request.recipient,
+        status,
+        createdAt: request.createdAt,
+        reviewedBy: request.reviewedBy,
+        reviewedAt: request.reviewedAt ?? request.updatedAt,
+      })),
+      total: countRows[0]?.total ?? 0,
+      limit,
+      offset,
+    });
+
+    res.set("Cache-Control", "private, no-store, max-age=0");
+    res.json(response);
+  } catch (err) {
+    req.log.error({ err, status, offset, limit }, "Failed to load manual deposit decision history");
+    res.status(500).json({ error: "Failed to load manual deposit decision history." });
   }
 });
 

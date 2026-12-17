@@ -28,11 +28,13 @@ import type {
   AdminActionInput,
   AdminActionResult,
   AdminData,
+  AdminManualDepositHistoryResponse,
   AdminTicketDetail,
   ApiError,
   CaptchaChallengeResponse,
   CaptchaVerificationInput,
   CaptchaVerificationResponse,
+  GetAdminManualDepositHistoryParams,
   HealthStatus,
   ManualDepositCreatedResponse,
   ManualDepositInput,
@@ -606,6 +608,114 @@ export function useGetAdminData<TData = Awaited<ReturnType<typeof getAdminData>>
  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
 
   const queryOptions = getGetAdminDataQueryOptions(options)
+
+  const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+
+
+
+
+
+
+export const getGetAdminManualDepositHistoryUrl = (params: GetAdminManualDepositHistoryParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/api/admin/manual-deposits/history?${stringifiedParams}` : `/api/admin/manual-deposits/history`
+}
+
+/**
+ * @summary List decided manual deposit requests
+ */
+export const getAdminManualDepositHistory = async (params: GetAdminManualDepositHistoryParams, options?: Parameters<typeof customFetch>[1]): Promise<AdminManualDepositHistoryResponse> => {
+
+  return customFetch<AdminManualDepositHistoryResponse>(getGetAdminManualDepositHistoryUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+
+
+
+export const getGetAdminManualDepositHistoryQueryKey = (params?: GetAdminManualDepositHistoryParams,) => {
+    return [
+    `/api/admin/manual-deposits/history`, ...(params ? [params] : [])
+    ] as const;
+    }
+
+
+export const getGetAdminManualDepositHistoryQueryOptions = <TData = Awaited<ReturnType<typeof getAdminManualDepositHistory>>, TError = ErrorType<ApiError>>(params: GetAdminManualDepositHistoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminManualDepositHistory>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+) => {
+
+const {query: queryOptions, request: requestOptions} = options ?? {};
+
+  const queryKey =  queryOptions?.queryKey ?? getGetAdminManualDepositHistoryQueryKey(params);
+
+
+
+    const queryFn: QueryFunction<Awaited<ReturnType<typeof getAdminManualDepositHistory>>> = ({ signal }) => getAdminManualDepositHistory(params, { signal, ...requestOptions });
+
+
+
+
+
+   return  { queryKey, queryFn, ...queryOptions} as UseQueryOptions<Awaited<ReturnType<typeof getAdminManualDepositHistory>>, TError, TData> & { queryKey: DataTag<QueryKey, TData, TError> }
+}
+
+export type GetAdminManualDepositHistoryQueryResult = NonNullable<Awaited<ReturnType<typeof getAdminManualDepositHistory>>>
+export type GetAdminManualDepositHistoryQueryError = ErrorType<ApiError>
+
+
+/** @summary List decided manual deposit requests */
+export function useGetAdminManualDepositHistory<TData = Awaited<ReturnType<typeof getAdminManualDepositHistory>>, TError = ErrorType<ApiError>>(
+ params: GetAdminManualDepositHistoryParams, options: { query:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminManualDepositHistory>>, TError, TData>> & Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminManualDepositHistory>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminManualDepositHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  DefinedUseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List decided manual deposit requests */
+export function useGetAdminManualDepositHistory<TData = Awaited<ReturnType<typeof getAdminManualDepositHistory>>, TError = ErrorType<ApiError>>(
+ params: GetAdminManualDepositHistoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminManualDepositHistory>>, TError, TData>> & Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof getAdminManualDepositHistory>>,
+          TError,
+          Awaited<ReturnType<typeof getAdminManualDepositHistory>>
+        > , 'initialData'
+      >, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List decided manual deposit requests */
+export function useGetAdminManualDepositHistory<TData = Awaited<ReturnType<typeof getAdminManualDepositHistory>>, TError = ErrorType<ApiError>>(
+ params: GetAdminManualDepositHistoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminManualDepositHistory>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+  ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> }
+/** @summary List decided manual deposit requests */
+export function useGetAdminManualDepositHistory<TData = Awaited<ReturnType<typeof getAdminManualDepositHistory>>, TError = ErrorType<ApiError>>(
+ params: GetAdminManualDepositHistoryParams, options?: { query?:Partial<UseQueryOptions<Awaited<ReturnType<typeof getAdminManualDepositHistory>>, TError, TData>>, request?: SecondParameter<typeof customFetch>}
+ , queryClient?: QueryClient
+ ):  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> } {
+
+  const queryOptions = getGetAdminManualDepositHistoryQueryOptions(params,options)
 
   const query = useQuery(queryOptions, queryClient) as  UseQueryResult<TData, TError> & { queryKey: DataTag<QueryKey, TData, TError> };
 

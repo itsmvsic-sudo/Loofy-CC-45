@@ -222,6 +222,45 @@ export interface AdminManualDeposit {
   createdAt: string;
 }
 
+export type AdminManualDepositDecisionMethod = typeof AdminManualDepositDecisionMethod[keyof typeof AdminManualDepositDecisionMethod];
+
+
+export const AdminManualDepositDecisionMethod = {
+  cashapp: 'cashapp',
+  chime: 'chime',
+  applepay: 'applepay',
+  zelle: 'zelle',
+} as const;
+
+export type AdminManualDepositDecisionStatus = typeof AdminManualDepositDecisionStatus[keyof typeof AdminManualDepositDecisionStatus];
+
+
+export const AdminManualDepositDecisionStatus = {
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
+
+export interface AdminManualDepositDecision {
+  id: number;
+  userId: string;
+  method: AdminManualDepositDecisionMethod;
+  amountUsd: number;
+  note: string;
+  recipient: string;
+  status: AdminManualDepositDecisionStatus;
+  createdAt: string;
+  /** @nullable */
+  reviewedBy: string | null;
+  reviewedAt: string;
+}
+
+export interface AdminManualDepositHistoryResponse {
+  items: AdminManualDepositDecision[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
 export type AdminDataStats = {
   openTickets: number;
   pendingApplications: number;
@@ -319,4 +358,26 @@ export interface AdminActionResult {
   message: string;
   createdCodes?: AdminRedeemCode[];
 }
+
+export type GetAdminManualDepositHistoryParams = {
+  status: GetAdminManualDepositHistoryStatus;
+  /**
+   * @minimum 1
+   * @maximum 100
+   */
+  limit?: number;
+  /**
+   * @minimum 0
+   * @maximum 1000000
+   */
+  offset?: number;
+};
+
+export type GetAdminManualDepositHistoryStatus = typeof GetAdminManualDepositHistoryStatus[keyof typeof GetAdminManualDepositHistoryStatus];
+
+
+export const GetAdminManualDepositHistoryStatus = {
+  approved: 'approved',
+  rejected: 'rejected',
+} as const;
 

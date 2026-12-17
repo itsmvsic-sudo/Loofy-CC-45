@@ -210,6 +210,44 @@ export const GetAdminDataResponse = zod.object({
 
 
 /**
+ * @summary List decided manual deposit requests
+ */
+export const getAdminManualDepositHistoryQueryLimitDefault = 50;
+export const getAdminManualDepositHistoryQueryLimitMin = 1;
+export const getAdminManualDepositHistoryQueryLimitMax = 100;
+
+export const getAdminManualDepositHistoryQueryOffsetDefault = 0;
+export const getAdminManualDepositHistoryQueryOffsetMin = 0;
+export const getAdminManualDepositHistoryQueryOffsetMax = 1000000;
+
+
+
+export const GetAdminManualDepositHistoryQueryParams = zod.object({
+  "status": zod.enum(['approved', 'rejected']),
+  "limit": zod.coerce.number().int().min(getAdminManualDepositHistoryQueryLimitMin).max(getAdminManualDepositHistoryQueryLimitMax).default(getAdminManualDepositHistoryQueryLimitDefault),
+  "offset": zod.coerce.number().int().min(getAdminManualDepositHistoryQueryOffsetMin).max(getAdminManualDepositHistoryQueryOffsetMax).default(getAdminManualDepositHistoryQueryOffsetDefault)
+})
+
+export const GetAdminManualDepositHistoryResponse = zod.object({
+  "items": zod.array(zod.object({
+  "id": zod.int(),
+  "userId": zod.string(),
+  "method": zod.enum(['cashapp', 'chime', 'applepay', 'zelle']),
+  "amountUsd": zod.number(),
+  "note": zod.string(),
+  "recipient": zod.string(),
+  "status": zod.enum(['approved', 'rejected']),
+  "createdAt": zod.coerce.date(),
+  "reviewedBy": zod.string().nullable(),
+  "reviewedAt": zod.coerce.date()
+})),
+  "total": zod.int(),
+  "limit": zod.int(),
+  "offset": zod.int()
+})
+
+
+/**
  * @summary Load a ticket and its conversation
  */
 export const getAdminTicketPathTicketIdMin = 1;

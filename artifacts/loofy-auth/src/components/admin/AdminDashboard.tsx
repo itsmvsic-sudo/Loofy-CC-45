@@ -3,7 +3,9 @@ import type { FormEvent, ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   getGetAdminDataQueryKey,
+  getGetAdminManualDepositHistoryQueryKey,
   getGetAdminTicketQueryKey,
+  useGetAdminManualDepositHistory,
   useGetAdminData,
   useGetAdminTicket,
   usePerformAdminAction,
@@ -34,6 +36,8 @@ import {
 import './AdminDashboard.css';
 
 type SectionKey = 'overview' | 'support' | 'applications' | 'inventory' | 'payments' | 'orders' | 'codes';
+type DepositDecisionStatus = 'approved' | 'rejected';
+const DEPOSIT_HISTORY_PAGE_SIZE = 25;
 
 const navItems: Array<{ id: SectionKey; label: string; icon: typeof Inbox }> = [
   { id: 'overview', label: 'Overview', icon: Layers3 },
@@ -91,6 +95,8 @@ export function AdminDashboard() {
   const [applepay, setApplepay] = useState<string | null>(null);
   const [zelle, setZelle] = useState<string | null>(null);
   const [minAmountUsd, setMinAmountUsd] = useState<string | null>(null);
+  const [depositHistoryStatus, setDepositHistoryStatus] = useState<DepositDecisionStatus>('approved');
+  const [depositHistoryPage, setDepositHistoryPage] = useState(0);
   const [codeAmount, setCodeAmount] = useState('');
   const [codeCount, setCodeCount] = useState('1');
   const [codeExpiry, setCodeExpiry] = useState('');
@@ -99,6 +105,14 @@ export function AdminDashboard() {
   const ticketQuery = useGetAdminTicket(ticketId, {
     query: { enabled: Boolean(selectedTicket), queryKey: getGetAdminTicketQueryKey(ticketId) },
   });
+  const depositHistoryQuery = useGetAdminManualDepositHistory(
+    {
+      status: depositHistoryStatus,
+      limit: DEPOSIT_HISTORY_PAGE_SIZE,
+      offset: depositHistoryPage * DEPOSIT_HISTORY_PAGE_SIZE,
+    },
+    { query: { enabled: section === 'payments' } },
+  );
   const data = dataQuery.data;
   const serialLines = useMemo(() => serialText.split(/\r?\n/).map((line) => line.trim()).filter(Boolean), [serialText]);
   const duplicateCount = useMemo(() => {
@@ -122,6 +136,9 @@ export function AdminDashboard() {
       const result = await action.mutateAsync({ data: input });
       if (!result.ok) throw new Error(result.message || 'The action was not accepted.');
       await queryClient.invalidateQueries({ queryKey: getGetAdminDataQueryKey() });
+      if (input.action === 'review_manual_deposit') {
+        await queryClient.invalidateQueries({ queryKey: getGetAdminManualDepositHistoryQueryKey() });
+      }
       if (selectedTicket) await queryClient.invalidateQueries({ queryKey: getGetAdminTicketQueryKey(selectedTicket.id) });
       setToast({ tone: 'success', text: result.message || successText || 'Changes saved.' });
       return result;
@@ -192,6 +209,103 @@ export function AdminDashboard() {
     {visibleTickets.length ? <div className="loofy-table-wrap"><table><thead><tr><th>Ticket</th><th>Customer</th><th>Category</th><th>Updated</th><th>Status</th><th /></tr></thead><tbody>{visibleTickets.map((ticket) => <tr key={ticket.id} data-testid={`row-ticket-${ticket.id}`}><td><button className="loofy-row-link" onClick={() => { setSelectedTicket(ticket); setReply(''); }} data-testid={`open-ticket-${ticket.id}`}><strong>{ticket.subject}</strong><small>#{ticket.id} · {ticket.messageCount} messages{ticket.attachmentsCount ? ` · ${ticket.attachmentsCount} attachment${ticket.attachmentsCount === 1 ? '' : 's'}` : ''}</small></button></td><td className="loofy-mono">{ticket.userId}</td><td><span className="loofy-subtle">{ticket.issueType}</span></td><td className="loofy-subtle">{dateLabel(ticket.updatedAt)}</td><td><StatusPill status={ticket.status} /></td><td><ChevronRight size={15} className="loofy-muted-icon" /></td></tr>)}</tbody></table></div> : <EmptyState title="Queue is clear" detail="No support tickets match this view." />}
   </section>;
 
+  const renderDepositHistory = () => {
+    const history = depositHistoryQuery.data;
+    const pageCount = Math.max(1, Math.ceil((history?.total ?? 0) / DEPOSIT_HISTORY_PAGE_SIZE));
+    const offset = depositHistoryPage * DEPOSIT_HISTORY_PAGE_SIZE;
+
+    return <section className="loofy-panel">
+      <PanelTitle
+        eyebrow="Audit trail"
+        title="Deposit decision history"
+        detail="Approved and rejected requests are read-only here. Reviewer IDs and decision times are retained for audit."
+        count={`${history?.total ?? 0} ${depositHistoryStatus} decisions`}
+      />
+      <div className="loofy-history-toolbar">
+        <div className="loofy-decision-tabs" role="group" aria-label="Deposit decision status">
+          <button
+            type="button"
+            aria-pressed={depositHistoryStatus === 'approved'}
+            className={`loofy-button loofy-button-small ${depositHistoryStatus === 'approved' ? 'loofy-button-primary' : ''}`}
+            onClick={() => { setDepositHistoryStatus('approved'); setDepositHistoryPage(0); }}
+            data-testid="admin-deposit-history-approved"
+          >
+            Approved
+          </button>
+          <button
+            type="button"
+            aria-pressed={depositHistoryStatus === 'rejected'}
+            className={`loofy-button loofy-button-small ${depositHistoryStatus === 'rejected' ? 'loofy-button-primary' : ''}`}
+            onClick={() => { setDepositHistoryStatus('rejected'); setDepositHistoryPage(0); }}
+            data-testid="admin-deposit-history-rejected"
+          >
+            Rejected
+          </button>
+        </div>
+        <button
+          type="button"
+          className="loofy-button loofy-button-small loofy-button-quiet"
+          onClick={() => void depositHistoryQuery.refetch()}
+          disabled={depositHistoryQuery.isFetching}
+          data-testid="refresh-deposit-history"
+        >
+          <RefreshCw size={13} className={depositHistoryQuery.isFetching ? 'loofy-spin' : ''} />
+          Refresh history
+        </button>
+      </div>
+      {depositHistoryQuery.isLoading ? <SkeletonRows /> : depositHistoryQuery.isError || !history ? (
+        <div className="loofy-detail-error" role="alert">
+          <AlertCircle size={17} />
+          <span>Could not load deposit history: {errorMessage(depositHistoryQuery.error)}</span>
+          <button type="button" className="loofy-text-button" onClick={() => void depositHistoryQuery.refetch()}>Retry</button>
+        </div>
+      ) : history.items.length ? <>
+        <div className="loofy-table-wrap">
+          <table>
+            <thead><tr><th>Customer</th><th>Method</th><th>Amount</th><th>Reference</th><th>Paid to</th><th>Submitted</th><th>Reviewed by</th><th>Decision time</th><th>Status</th></tr></thead>
+            <tbody>{history.items.map((request) => <tr key={request.id} data-testid={`row-deposit-history-${request.id}`}>
+              <td className="loofy-mono">{request.userId}<small>Request #{request.id}</small></td>
+              <td>{manualMethodLabel(request.method)}</td>
+              <td className="loofy-amount">{money(request.amountUsd)}</td>
+              <td className="loofy-code-value">{request.note}</td>
+              <td className="loofy-subtle">{request.recipient}</td>
+              <td className="loofy-subtle">{dateLabel(request.createdAt)}</td>
+              <td className="loofy-mono" data-testid={`text-deposit-reviewer-${request.id}`}>{request.reviewedBy || <span className="loofy-subtle">Unknown reviewer</span>}</td>
+              <td className="loofy-subtle" data-testid={`text-deposit-reviewed-at-${request.id}`}>{dateLabel(request.reviewedAt)}</td>
+              <td><StatusPill status={request.status} /></td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+        <div className="loofy-history-pagination">
+          <span>Page {depositHistoryPage + 1} of {pageCount}</span>
+          <div className="loofy-row-actions">
+            <button
+              type="button"
+              className="loofy-button loofy-button-small"
+              disabled={depositHistoryPage === 0 || depositHistoryQuery.isFetching}
+              onClick={() => setDepositHistoryPage((page) => Math.max(0, page - 1))}
+              data-testid="deposit-history-previous"
+            >
+              Previous
+            </button>
+            <button
+              type="button"
+              className="loofy-button loofy-button-small"
+              disabled={offset + DEPOSIT_HISTORY_PAGE_SIZE >= history.total || depositHistoryQuery.isFetching}
+              onClick={() => setDepositHistoryPage((page) => page + 1)}
+              data-testid="deposit-history-next"
+            >
+              Next
+            </button>
+          </div>
+        </div>
+      </> : <EmptyState
+        title={`No ${depositHistoryStatus} decisions`}
+        detail={`Decided ${depositHistoryStatus} manual deposit requests will appear here.`}
+      />}
+    </section>;
+  };
+
   return <div className="loofy-admin page-enter">
     <header className="loofy-admin-header">
       <div><div className="loofy-overline"><span className="loofy-live-dot" /> Loofy operations <span className="loofy-slash">/</span> Staff console</div><h1>Operations desk</h1><p>Resolve customer issues and keep the marketplace in good order.</p></div>
@@ -251,6 +365,7 @@ export function AdminDashboard() {
                </tr>)}</tbody>
              </table></div> : <EmptyState title="No pending requests" detail="New manual deposit requests will appear here for review." />}
            </section>
+            {renderDepositHistory()}
          </div>}
         {section === 'orders' && <section className="loofy-panel"><PanelTitle eyebrow="Commerce" title="Card orders" detail="Review fulfilled and in-progress orders, amounts, and customer references." count={`${visibleOrders.length} orders`} /><div className="loofy-toolbar"><label className="loofy-search"><Search size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search order, customer, or card" aria-label="Search orders" data-testid="search-orders" /></label></div>{visibleOrders.length ? <div className="loofy-table-wrap"><table><thead><tr><th>Order</th><th>Customer</th><th>Card</th><th>Qty</th><th>Total</th><th>Status</th><th>Placed</th></tr></thead><tbody>{visibleOrders.map((order) => <tr key={order.id} data-testid={`row-order-${order.id}`}><td className="loofy-mono">{order.orderCode}<small>#{order.id}</small></td><td className="loofy-mono">{order.userId}</td><td><strong>{order.cardName}</strong><small>{order.brand} · {order.sku}</small></td><td>{order.quantity}</td><td className="loofy-amount">{money(order.totalPriceUsd)}</td><td><StatusPill status={order.status} /></td><td className="loofy-subtle">{dateLabel(order.createdAt)}</td></tr>)}</tbody></table></div> : <EmptyState title="No matching orders" detail="Try another order code, customer ID, or card name." />}</section>}
         {section === 'codes' && <div className="loofy-stack"><section className="loofy-panel"><PanelTitle eyebrow="Stored value" title="Create redeem codes" detail="Codes are generated by the account service and shown in the ledger after creation." count={`${data.stats.unusedRedeemCodes} unused`} /><form className="loofy-code-form" onSubmit={submitCodes}><label>Value per code<input type="number" min="0.01" max="100000" step="0.01" value={codeAmount} onChange={(event) => setCodeAmount(event.target.value)} required placeholder="25.00" data-testid="input-code-amount" /></label><label>Quantity<input type="number" min="1" max="100" step="1" value={codeCount} onChange={(event) => setCodeCount(event.target.value)} required data-testid="input-code-count" /></label><label>Expires in days <span className="loofy-label-note">optional</span><input type="number" min="1" max="3650" step="1" value={codeExpiry} onChange={(event) => setCodeExpiry(event.target.value)} placeholder="No expiry" data-testid="input-code-expiry" /></label><button type="submit" className="loofy-button loofy-button-primary" disabled={action.isPending}><Plus size={14} /> Generate codes</button></form></section>

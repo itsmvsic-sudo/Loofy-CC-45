@@ -136,6 +136,59 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ApiError"
+  /admin/manual-deposits/history:
+    get:
+      operationId: getAdminManualDepositHistory
+      tags: [admin]
+      summary: List decided manual deposit requests
+      parameters:
+        - name: status
+          in: query
+          required: true
+          schema:
+            type: string
+            enum: [approved, rejected]
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 50
+        - name: offset
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            maximum: 1000000
+            default: 0
+      responses:
+        "200":
+          description: A page of decided requests and the total matching count
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AdminManualDepositHistoryResponse"
+        "400":
+          description: Invalid history filters
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "401":
+          description: Authentication required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
+        "403":
+          description: Admin role required
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
   /admin/tickets/{ticketId}:
     get:
       operationId: getAdminTicket
@@ -407,6 +460,30 @@ components:
         status: { type: string }
         createdAt: { type: string, format: date-time }
       required: [id, userId, method, amountUsd, note, recipient, status, createdAt]
+    AdminManualDepositDecision:
+      type: object
+      properties:
+        id: { type: integer }
+        userId: { type: string }
+        method: { type: string, enum: [cashapp, chime, applepay, zelle] }
+        amountUsd: { type: number }
+        note: { type: string }
+        recipient: { type: string }
+        status: { type: string, enum: [approved, rejected] }
+        createdAt: { type: string, format: date-time }
+        reviewedBy: { type: ["string", "null"] }
+        reviewedAt: { type: string, format: date-time }
+      required: [id, userId, method, amountUsd, note, recipient, status, createdAt, reviewedBy, reviewedAt]
+    AdminManualDepositHistoryResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/AdminManualDepositDecision" }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+      required: [items, total, limit, offset]
     AdminData:
       type: object
       properties:

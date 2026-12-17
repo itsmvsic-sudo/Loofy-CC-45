@@ -1,0 +1,1543 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from '@clerk/react';
+import { Link } from 'wouter';
+import {
+  AlertCircle,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  CreditCard,
+  Filter,
+  Info,
+  Loader2,
+  RefreshCw,
+  Search,
+  ShoppingCart,
+  Wallet,
+  X,
+} from 'lucide-react';
+
+type GiftCardItem = {
+  id: number;
+  sku: string;
+  name: string;
+  brand: string;
+  cardType: string;
+  denominationUsd: number;
+  activationFeeUsd: number;
+  priceUsd: number;
+  region: string;
+  currency: string;
+  delivery: string;
+  category: string;
+  stock: number;
+  refundable: boolean;
+  description: string;
+};
+
+type CategorySummary = {
+  name: string;
+  count: number;
+};
+
+type PurchaseOrder = {
+  id: number;
+  orderCode: string;
+  cardId: number;
+  sku: string;
+  cardName: string;
+  brand: string;
+  denominationUsd: number;
+  unitPriceUsd: number;
+  quantity: number;
+  totalPriceUsd: number;
+  status: string;
+  createdAt: string;
+};
+
+type ColumnKey =
+  | 'name'
+  | 'sku'
+  | 'brand'
+  | 'cardType'
+  | 'denomination'
+  | 'region'
+  | 'delivery'
+  | 'category'
+  | 'fee'
+  | 'stock'
+  | 'price';
+
+const ALL_COLUMNS: Array<{ key: ColumnKey; label: string }> = [
+  { key: 'name', label: 'Product' },
+  { key: 'sku', label: 'SKU' },
+  { key: 'brand', label: 'Brand' },
+  { key: 'cardType', label: 'Type' },
+  { key: 'denomination', label: 'Denomination' },
+  { key: 'region', label: 'Region' },
+  { key: 'delivery', label: 'Delivery' },
+  { key: 'category', label: 'Category' },
+  { key: 'fee', label: 'Activation Fee' },
+  { key: 'stock', label: 'Stock' },
+  { key: 'price', label: 'Price' },
+];
+
+type BuyCardsPageProps = {
+  balanceUsd: number | null;
+  onBalanceUpdated: () => void;
+};
+
+const apiBase = `${import.meta.env.BASE_URL}api`;
+
+function formatUsd(value: number): string {
+  return `$${value.toFixed(2)}`;
+}
+
+export function BuyCardsPage({ balanceUsd, onBalanceUpdated }: BuyCardsPageProps) {
+  const { getToken } = useAuth();
+  const [cards, setCards] = useState<GiftCardItem[]>([]);
+  const [categories, setCategories] = useState<CategorySummary[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [selectedCategory, setSelectedCategory] = useState('ALL');
+  const [isCategoryMenuOpen, setIsCategoryMenuOpen] = useState(false);
+
+  const [isFiltersOpen, setIsFiltersOpen] = useState(false);
+  const [brandFilter, setBrandFilter] = useState('ALL');
+  const [typeFilter, setTypeFilter] = useState('ALL');
+  const [regionFilter, setRegionFilter] = useState('ALL');
+  const [denominationFilter, setDenominationFilter] = useState('ALL');
+
+  const [isColumnsMenuOpen, setIsColumnsMenuOpen] = useState(false);
+  const [visibleColumns, setVisibleColumns] = useState<Record<ColumnKey, boolean>>({
+    name: true,
+    sku: true,
+    brand: true,
+    cardType: true,
+    denomination: true,
+    region: true,
+    delivery: true,
+    category: true,
+    fee: true,
+    stock: true,
+    price: true,
+  });
+
+  const [selectedIds, setSelectedIds] = useState<Set<number>>(new Set());
+  const [infoCard, setInfoCard] = useState<GiftCardItem | null>(null);
+  const [checkoutCards, setCheckoutCards] = useState<GiftCardItem[] | null>(null);
+  const [isPurchasing, setIsPurchasing] = useState(false);
+  const [purchaseError, setPurchaseError] = useState('');
+  const [completedOrders, setCompletedOrders] = useState<PurchaseOrder[] | null>(null);
+
+  const categoryMenuRef = useRef<HTMLDivElement>(null);
+  const columnsMenuRef = useRef<HTMLDivElement>(null);
+
+  const loadCards = useCallback(async () => {
+    setIsLoading(true);
+    setLoadError('');
+    try {
+      const token = await getToken();
+      const headers: Record<string, string> = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch(`${apiBase}/gift-cards`, {
+        headers,
+        credentials: 'same-origin',
+      });
+      const data = (await res.json()) as {
+        cards?: GiftCardItem[];
+        categories?: CategorySummary[];
+        error?: string;
+      };
+      if (!res.ok || !Array.isArray(data.cards)) {
+        setLoadError(data.error || 'Could not load Vanilla prepaid gift cards.');
+        return;
+      }
+      setCards(data.cards);
+      setCategories(Array.isArray(data.categories) ? data.categories : []);
+    } catch {
+      setLoadError('Network error while loading gift cards.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, [getToken]);
+
+  useEffect(() => {
+    void loadCards();
+  }, [loadCards]);
+
+  useEffect(() => {
+    const handleOutsideClick = (event: PointerEvent) => {
+      if (!categoryMenuRef.current?.contains(event.target as Node)) {
+        setIsCategoryMenuOpen(false);
+      }
+      if (!columnsMenuRef.current?.contains(event.target as Node)) {
+        setIsColumnsMenuOpen(false);
+      }
+    };
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setIsCategoryMenuOpen(false);
+        setIsColumnsMenuOpen(false);
+        setInfoCard(null);
+        if (!isPurchasing) setCheckoutCards(null);
+      }
+    };
+    document.addEventListener('pointerdown', handleOutsideClick);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutsideClick);
+      document.removeEventListener('keydown', handleEscape);
+    };
+  }, [isPurchasing]);
+
+  const denominations = useMemo(() => {
+    const unique = Array.from(new Set(cards.map((c) => c.denominationUsd)));
+    return unique.sort((a, b) => a - b);
+  }, [cards]);
+
+  const regions = useMemo(() => {
+    return Array.from(new Set(cards.map((c) => c.region))).sort();
+  }, [cards]);
+
+  const filteredCards = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return cards.filter((card) => {
+      if (selectedCategory !== 'ALL' && card.category !== selectedCategory) return false;
+      if (brandFilter !== 'ALL' && card.brand !== brandFilter) return false;
+      if (typeFilter !== 'ALL' && card.cardType !== typeFilter) return false;
+      if (regionFilter !== 'ALL' && card.region !== regionFilter) return false;
+      if (denominationFilter !== 'ALL' && card.denominationUsd !== Number(denominationFilter)) {
+        return false;
+      }
+      if (!q) return true;
+      return (
+        card.name.toLowerCase().includes(q) ||
+        card.sku.toLowerCase().includes(q) ||
+        card.brand.toLowerCase().includes(q) ||
+        card.category.toLowerCase().includes(q) ||
+        card.region.toLowerCase().includes(q) ||
+        card.delivery.toLowerCase().includes(q) ||
+        String(card.denominationUsd).includes(q)
+      );
+    });
+  }, [cards, searchQuery, selectedCategory, brandFilter, typeFilter, regionFilter, denominationFilter]);
+
+  const activeFilterCount =
+    (brandFilter !== 'ALL' ? 1 : 0) +
+    (typeFilter !== 'ALL' ? 1 : 0) +
+    (regionFilter !== 'ALL' ? 1 : 0) +
+    (denominationFilter !== 'ALL' ? 1 : 0);
+
+  const allFilteredSelected =
+    filteredCards.length > 0 && filteredCards.every((card) => selectedIds.has(card.id));
+
+  const selectedCardObjects = useMemo(
+    () => cards.filter((c) => selectedIds.has(c.id) && c.stock > 0),
+    [cards, selectedIds],
+  );
+
+  const toggleSelectAll = () => {
+    if (allFilteredSelected) {
+      const next = new Set(selectedIds);
+      for (const card of filteredCards) next.delete(card.id);
+      setSelectedIds(next);
+    } else {
+      const next = new Set(selectedIds);
+      for (const card of filteredCards) {
+        if (card.stock > 0) next.add(card.id);
+      }
+      setSelectedIds(next);
+    }
+  };
+
+  const toggleRow = (cardId: number) => {
+    const next = new Set(selectedIds);
+    if (next.has(cardId)) next.delete(cardId);
+    else next.add(cardId);
+    setSelectedIds(next);
+  };
+
+  const toggleColumn = (key: ColumnKey) => {
+    setVisibleColumns((prev) => {
+      const next = { ...prev, [key]: !prev[key] };
+      const anyVisible = Object.values(next).some(Boolean);
+      return anyVisible ? next : prev;
+    });
+  };
+
+  const openCheckout = (items: GiftCardItem[]) => {
+    setPurchaseError('');
+    setCompletedOrders(null);
+    setCheckoutCards(items);
+  };
+
+  const checkoutTotalUsd = useMemo(() => {
+    if (!checkoutCards) return 0;
+    return (
+      Math.round(checkoutCards.reduce((sum, item) => sum + item.priceUsd, 0) * 100) / 100
+    );
+  }, [checkoutCards]);
+
+  const hasEnoughBalance =
+    balanceUsd !== null && balanceUsd >= checkoutTotalUsd;
+
+  const confirmPurchase = async () => {
+    if (!checkoutCards || checkoutCards.length === 0 || isPurchasing) return;
+    setIsPurchasing(true);
+    setPurchaseError('');
+    try {
+      const token = await getToken();
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch(`${apiBase}/gift-cards/purchase`, {
+        method: 'POST',
+        headers,
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          items: checkoutCards.map((c) => ({ cardId: c.id, quantity: 1 })),
+        }),
+      });
+      const data = (await res.json()) as {
+        orders?: PurchaseOrder[];
+        error?: string;
+      };
+      if (!res.ok || !Array.isArray(data.orders)) {
+        setPurchaseError(data.error || 'Could not complete purchase.');
+        return;
+      }
+      setCompletedOrders(data.orders);
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        for (const c of checkoutCards) next.delete(c.id);
+        return next;
+      });
+      onBalanceUpdated();
+      void loadCards();
+    } catch {
+      setPurchaseError('Network error while processing purchase.');
+    } finally {
+      setIsPurchasing(false);
+    }
+  };
+
+  return (
+    <div className="loofy-cards" data-testid="account-buy-cards-page">
+      <style>{`
+        .loofy-cards {
+          --gc-ink: #f0f1ee;
+          --gc-muted: #9a9f9c;
+          --gc-dim: #757c78;
+          --gc-line: #282c2e;
+          --gc-panel: #131517;
+          --gc-panel-hi: #191c1e;
+          --gc-hover: #1e2225;
+          --gc-accent: #83e2c2;
+          width: 100%;
+          color: var(--gc-ink);
+        }
+        .loofy-cards * { box-sizing: border-box; }
+        .gc-heading { margin: 0 0 18px; }
+        .gc-title {
+          margin: 0;
+          color: var(--gc-ink);
+          font-family: 'Manrope', sans-serif;
+          font-size: 28px;
+          font-weight: 750;
+          letter-spacing: -.045em;
+          line-height: 1.2;
+        }
+        .gc-subtitle {
+          margin: 5px 0 0;
+          color: var(--gc-muted);
+          font-size: 14px;
+          line-height: 1.45;
+        }
+        .gc-controls-row {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: center;
+          gap: 10px;
+          margin-bottom: 12px;
+        }
+        .gc-search-wrap {
+          position: relative;
+          flex: 1 1 320px;
+          min-width: 220px;
+        }
+        .gc-search-icon {
+          position: absolute;
+          left: 12px;
+          top: 50%;
+          transform: translateY(-50%);
+          color: var(--gc-dim);
+          pointer-events: none;
+        }
+        .gc-search-input {
+          width: 100%;
+          height: 38px;
+          border: 1px solid var(--gc-line);
+          border-radius: 8px;
+          background: var(--gc-panel);
+          padding: 0 12px 0 36px;
+          color: var(--gc-ink);
+          font: inherit;
+          font-size: 13px;
+          outline: none;
+          transition: border-color .15s ease;
+        }
+        .gc-search-input::placeholder { color: var(--gc-dim); }
+        .gc-search-input:focus { border-color: #464e52; }
+
+        .gc-cat-group {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          position: relative;
+        }
+        .gc-cat-label {
+          color: var(--gc-muted);
+          font-size: 12px;
+          font-weight: 600;
+          white-space: nowrap;
+        }
+        .gc-dropdown-trigger {
+          display: inline-flex;
+          height: 38px;
+          min-width: 168px;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          border: 1px solid var(--gc-line);
+          border-radius: 8px;
+          background: var(--gc-panel);
+          padding: 0 12px;
+          color: var(--gc-ink);
+          font: inherit;
+          font-size: 13px;
+          font-weight: 500;
+          cursor: pointer;
+          transition: border-color .15s ease, background-color .15s ease;
+        }
+        .gc-dropdown-trigger:hover {
+          border-color: #444b4f;
+          background: var(--gc-panel-hi);
+        }
+        .gc-dropdown-menu {
+          position: absolute;
+          top: calc(100% + 6px);
+          right: 0;
+          z-index: 30;
+          min-width: 240px;
+          max-height: 320px;
+          overflow-y: auto;
+          border: 1px solid var(--gc-line);
+          border-radius: 10px;
+          background: #141719;
+          padding: 6px;
+          box-shadow: 0 16px 36px rgba(0, 0, 0, .48);
+        }
+        .gc-dropdown-menu.is-left {
+          left: 0;
+          right: auto;
+          min-width: 200px;
+        }
+        .gc-dropdown-item {
+          display: flex;
+          width: 100%;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          border: 0;
+          border-radius: 6px;
+          background: transparent;
+          padding: 8px 10px;
+          color: var(--gc-ink);
+          font: inherit;
+          font-size: 12px;
+          font-weight: 500;
+          text-align: left;
+          cursor: pointer;
+        }
+        .gc-dropdown-item:hover { background: var(--gc-hover); }
+        .gc-dropdown-item.is-selected { background: var(--gc-panel-hi); font-weight: 650; }
+        .gc-dropdown-item-left {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          min-width: 0;
+        }
+        .gc-check-slot {
+          display: inline-flex;
+          width: 14px;
+          height: 14px;
+          align-items: center;
+          justify-content: center;
+          color: var(--gc-accent);
+        }
+        .gc-filter-btn {
+          display: inline-flex;
+          height: 38px;
+          align-items: center;
+          gap: 7px;
+          border: 1px solid var(--gc-line);
+          border-radius: 8px;
+          background: var(--gc-panel);
+          padding: 0 13px;
+          color: var(--gc-ink);
+          font: inherit;
+          font-size: 13px;
+          font-weight: 600;
+          cursor: pointer;
+          transition: border-color .15s ease, background-color .15s ease;
+        }
+        .gc-filter-btn:hover,
+        .gc-filter-btn.is-active {
+          border-color: #464e52;
+          background: var(--gc-panel-hi);
+        }
+        .gc-filter-badge {
+          display: inline-flex;
+          min-width: 18px;
+          height: 18px;
+          align-items: center;
+          justify-content: center;
+          border-radius: 999px;
+          background: #f0f1ef;
+          padding: 0 5px;
+          color: #161819;
+          font-size: 11px;
+          font-weight: 700;
+        }
+
+        .gc-filters-panel {
+          display: grid;
+          grid-template-columns: repeat(4, minmax(0, 1fr));
+          gap: 10px;
+          margin-bottom: 14px;
+          border: 1px solid var(--gc-line);
+          border-radius: 10px;
+          background: var(--gc-panel);
+          padding: 14px;
+        }
+        .gc-filter-field label {
+          display: block;
+          margin-bottom: 6px;
+          color: var(--gc-muted);
+          font-size: 11px;
+          font-weight: 650;
+          letter-spacing: .04em;
+          text-transform: uppercase;
+        }
+        .gc-filter-select {
+          width: 100%;
+          height: 34px;
+          border: 1px solid var(--gc-line);
+          border-radius: 7px;
+          background: var(--gc-panel-hi);
+          padding: 0 10px;
+          color: var(--gc-ink);
+          font: inherit;
+          font-size: 12px;
+          outline: none;
+        }
+
+        .gc-action-bar {
+          display: flex;
+          flex-wrap: wrap;
+          align-items: flex-end;
+          justify-content: space-between;
+          gap: 12px;
+          margin-bottom: 14px;
+        }
+        .gc-action-left {
+          display: flex;
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 12px;
+        }
+        .gc-buy-selected-btn {
+          display: inline-flex;
+          height: 36px;
+          align-items: center;
+          gap: 8px;
+          border: 1px solid #e6e7e5;
+          border-radius: 8px;
+          background: #f0f1ef;
+          padding: 0 14px;
+          color: #161819;
+          font: inherit;
+          font-size: 13px;
+          font-weight: 700;
+          cursor: pointer;
+          transition: background-color .15s ease;
+        }
+        .gc-buy-selected-btn:hover:not(:disabled) { background: #ffffff; }
+        .gc-buy-selected-btn:disabled {
+          border-color: var(--gc-line);
+          background: #5b6062;
+          color: #1c1f21;
+          cursor: not-allowed;
+          opacity: .75;
+        }
+        .gc-col-vis-wrap {
+          position: relative;
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+        }
+        .gc-col-vis-label {
+          color: var(--gc-muted);
+          font-size: 12px;
+          font-weight: 600;
+        }
+        .gc-col-btn {
+          display: inline-flex;
+          height: 34px;
+          align-items: center;
+          gap: 10px;
+          border: 1px solid var(--gc-line);
+          border-radius: 7px;
+          background: var(--gc-panel);
+          padding: 0 12px;
+          color: var(--gc-ink);
+          font: inherit;
+          font-size: 12px;
+          font-weight: 600;
+          cursor: pointer;
+        }
+        .gc-col-btn:hover {
+          border-color: #444b4f;
+          background: var(--gc-panel-hi);
+        }
+        .gc-meta-right {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          color: var(--gc-muted);
+          font-size: 12px;
+        }
+        .gc-refresh-btn {
+          display: inline-flex;
+          height: 32px;
+          align-items: center;
+          gap: 6px;
+          border: 1px solid var(--gc-line);
+          border-radius: 7px;
+          background: var(--gc-panel);
+          padding: 0 10px;
+          color: var(--gc-ink);
+          font: inherit;
+          font-size: 12px;
+          font-weight: 600;
+          cursor: pointer;
+        }
+        .gc-refresh-btn:hover:not(:disabled) { background: var(--gc-panel-hi); }
+        .gc-spin { animation: gc-spin .9s linear infinite; }
+        @keyframes gc-spin { to { transform: rotate(360deg); } }
+
+        .gc-table-card {
+          border: 1px solid var(--gc-line);
+          border-radius: 12px;
+          background: var(--gc-panel);
+          overflow: hidden;
+        }
+        .gc-table-scroll {
+          width: 100%;
+          overflow-x: auto;
+        }
+        .gc-table {
+          width: 100%;
+          border-collapse: collapse;
+          font-size: 13px;
+          white-space: nowrap;
+        }
+        .gc-table thead th {
+          border-bottom: 1px solid var(--gc-line);
+          background: #16191b;
+          padding: 11px 14px;
+          color: var(--gc-muted);
+          font-size: 12px;
+          font-weight: 650;
+          text-align: left;
+        }
+        .gc-table tbody tr {
+          border-bottom: 1px solid rgba(255, 255, 255, .045);
+          transition: background-color .12s ease;
+        }
+        .gc-table tbody tr:last-child { border-bottom: 0; }
+        .gc-table tbody tr:hover { background: var(--gc-hover); }
+        .gc-table tbody tr.is-checked { background: rgba(131, 226, 194, .06); }
+        .gc-table tbody td {
+          padding: 11px 14px;
+          color: var(--gc-ink);
+          vertical-align: middle;
+        }
+        .gc-checkbox {
+          width: 15px;
+          height: 15px;
+          accent-color: #83e2c2;
+          cursor: pointer;
+        }
+        .gc-product-name {
+          font-weight: 650;
+          color: var(--gc-ink);
+        }
+        .gc-sku {
+          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+          font-size: 12px;
+          color: #7cc4fa;
+        }
+        .gc-brand-pill {
+          display: inline-flex;
+          align-items: center;
+          border: 1px solid var(--gc-line);
+          border-radius: 999px;
+          background: var(--gc-panel-hi);
+          padding: 2px 9px;
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: .04em;
+        }
+        .gc-brand-pill.is-visa {
+          border-color: rgba(124, 196, 250, .35);
+          color: #93c5fd;
+        }
+        .gc-brand-pill.is-mc {
+          border-color: rgba(251, 191, 36, .35);
+          color: #fcd34d;
+        }
+        .gc-tag-pill {
+          display: inline-flex;
+          align-items: center;
+          border: 1px solid var(--gc-line);
+          border-radius: 6px;
+          background: var(--gc-panel-hi);
+          padding: 2px 8px;
+          color: var(--gc-muted);
+          font-size: 11px;
+          font-weight: 600;
+        }
+        .gc-num {
+          font-variant-numeric: tabular-nums;
+        }
+        .gc-price {
+          font-weight: 750;
+          font-variant-numeric: tabular-nums;
+          color: var(--gc-ink);
+        }
+        .gc-row-actions {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+        }
+        .gc-info-btn {
+          display: inline-flex;
+          height: 30px;
+          align-items: center;
+          gap: 5px;
+          border: 1px solid var(--gc-line);
+          border-radius: 6px;
+          background: var(--gc-panel-hi);
+          padding: 0 9px;
+          color: var(--gc-ink);
+          font: inherit;
+          font-size: 12px;
+          font-weight: 600;
+          cursor: pointer;
+        }
+        .gc-info-btn:hover { border-color: #464e52; background: #23282b; }
+        .gc-buy-btn {
+          display: inline-flex;
+          height: 30px;
+          align-items: center;
+          gap: 5px;
+          border: 1px solid #e6e7e5;
+          border-radius: 6px;
+          background: #f0f1ef;
+          padding: 0 11px;
+          color: #161819;
+          font: inherit;
+          font-size: 12px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+        .gc-buy-btn:hover:not(:disabled) { background: #ffffff; }
+        .gc-buy-btn:disabled { opacity: .5; cursor: not-allowed; }
+
+        .gc-empty-state {
+          padding: 42px 20px;
+          text-align: center;
+          color: var(--gc-muted);
+          font-size: 13px;
+        }
+        .gc-error-bar {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          margin-bottom: 14px;
+          border: 1px solid rgba(248, 113, 113, .35);
+          border-radius: 8px;
+          background: rgba(127, 29, 29, .22);
+          padding: 10px 14px;
+          color: #fca5a5;
+          font-size: 13px;
+        }
+
+        .gc-modal-backdrop {
+          position: fixed;
+          inset: 0;
+          z-index: 60;
+          display: grid;
+          place-items: center;
+          background: rgba(5, 7, 8, .72);
+          backdrop-filter: blur(4px);
+          padding: 18px;
+        }
+        .gc-modal {
+          width: 100%;
+          max-width: 480px;
+          border: 1px solid var(--gc-line);
+          border-radius: 14px;
+          background: #141719;
+          color: var(--gc-ink);
+          padding: 20px;
+          box-shadow: 0 24px 60px rgba(0, 0, 0, .55);
+        }
+        .gc-modal-head {
+          display: flex;
+          align-items: flex-start;
+          justify-content: space-between;
+          gap: 12px;
+          margin-bottom: 14px;
+        }
+        .gc-modal-title {
+          margin: 0;
+          font-family: 'Manrope', sans-serif;
+          font-size: 18px;
+          font-weight: 750;
+          letter-spacing: -.03em;
+        }
+        .gc-modal-close {
+          display: grid;
+          width: 30px;
+          height: 30px;
+          place-items: center;
+          border: 1px solid var(--gc-line);
+          border-radius: 7px;
+          background: var(--gc-panel-hi);
+          color: var(--gc-muted);
+          cursor: pointer;
+        }
+        .gc-modal-close:hover { color: var(--gc-ink); }
+        .gc-modal-desc {
+          margin: 0 0 14px;
+          color: var(--gc-muted);
+          font-size: 13px;
+          line-height: 1.5;
+        }
+        .gc-detail-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 8px;
+          margin-bottom: 16px;
+        }
+        .gc-detail-item {
+          border: 1px solid var(--gc-line);
+          border-radius: 8px;
+          background: var(--gc-panel-hi);
+          padding: 9px 11px;
+        }
+        .gc-detail-item small {
+          display: block;
+          color: var(--gc-dim);
+          font-size: 10px;
+          font-weight: 650;
+          text-transform: uppercase;
+          letter-spacing: .05em;
+        }
+        .gc-detail-item strong {
+          display: block;
+          margin-top: 3px;
+          color: var(--gc-ink);
+          font-size: 13px;
+        }
+        .gc-order-list {
+          display: grid;
+          gap: 8px;
+          max-height: 220px;
+          overflow-y: auto;
+          margin-bottom: 14px;
+        }
+        .gc-order-row {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          border: 1px solid var(--gc-line);
+          border-radius: 8px;
+          background: var(--gc-panel-hi);
+          padding: 10px 12px;
+          font-size: 13px;
+        }
+        .gc-summary-box {
+          border: 1px solid var(--gc-line);
+          border-radius: 9px;
+          background: var(--gc-panel-hi);
+          padding: 12px 14px;
+          margin-bottom: 14px;
+          font-size: 13px;
+        }
+        .gc-summary-line {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+        }
+        .gc-summary-line + .gc-summary-line { margin-top: 6px; }
+        .gc-modal-actions {
+          display: flex;
+          justify-content: flex-end;
+          gap: 8px;
+        }
+        .gc-success-box {
+          display: flex;
+          align-items: flex-start;
+          gap: 10px;
+          margin-bottom: 14px;
+          border: 1px solid rgba(134, 239, 172, .35);
+          border-radius: 9px;
+          background: rgba(20, 83, 45, .24);
+          padding: 12px;
+          color: #86efac;
+          font-size: 13px;
+        }
+
+        .account-light .loofy-cards {
+          --gc-ink: #1e2421;
+          --gc-muted: #4c5751;
+          --gc-dim: #66706a;
+          --gc-line: #d6dcd8;
+          --gc-panel: #fbfcfa;
+          --gc-panel-hi: #f1f4f2;
+          --gc-hover: #edf2ef;
+          --gc-accent: #1d7a5f;
+        }
+        .account-light .gc-table thead th { background: #f2f5f3; }
+        .account-light .gc-table tbody tr { border-bottom-color: #e4e9e6; }
+        .account-light .gc-dropdown-menu,
+        .account-light .gc-modal {
+          background: #ffffff;
+          box-shadow: 0 16px 36px rgba(15, 23, 20, .14);
+        }
+        .account-light .gc-sku { color: #0369a1; }
+        .account-light .gc-brand-pill.is-visa {
+          border-color: #bfdbfe;
+          background: #eff6ff;
+          color: #1d4ed8;
+        }
+        .account-light .gc-brand-pill.is-mc {
+          border-color: #fde68a;
+          background: #fffbeb;
+          color: #b45309;
+        }
+        .account-light .gc-buy-selected-btn,
+        .account-light .gc-buy-btn {
+          border-color: #1f2522;
+          background: #1f2522;
+          color: #ffffff;
+        }
+        .account-light .gc-buy-selected-btn:hover:not(:disabled),
+        .account-light .gc-buy-btn:hover:not(:disabled) {
+          background: #313935;
+        }
+        .account-light .gc-buy-selected-btn:disabled {
+          border-color: #cfd6d2;
+          background: #dce2de;
+          color: #6b7570;
+        }
+        .account-light .gc-info-btn:hover { background: #e4ebe6; }
+        .account-light .gc-filter-badge {
+          background: #1f2522;
+          color: #ffffff;
+        }
+
+        @media (max-width: 900px) {
+          .gc-filters-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        }
+        @media (max-width: 560px) {
+          .gc-title { font-size: 25px; }
+          .gc-filters-panel { grid-template-columns: 1fr; }
+          .gc-detail-grid { grid-template-columns: 1fr; }
+        }
+      `}</style>
+
+      <header className="gc-heading">
+        <h1 className="gc-title" data-testid="text-buy-cards-title">Buy Cards</h1>
+        <p className="gc-subtitle">
+          Purchase Vanilla prepaid gift cards from available inventory
+        </p>
+      </header>
+
+      <div className="gc-controls-row">
+        <div className="gc-search-wrap">
+          <Search size={15} className="gc-search-icon" aria-hidden="true" />
+          <input
+            type="text"
+            className="gc-search-input"
+            placeholder="Search gift cards, SKU, brand, region..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            data-testid="input-search-cards"
+          />
+        </div>
+
+        <div className="gc-cat-group" ref={categoryMenuRef}>
+          <span className="gc-cat-label">Filter by Category:</span>
+          <button
+            type="button"
+            className="gc-dropdown-trigger"
+            aria-expanded={isCategoryMenuOpen}
+            onClick={() => setIsCategoryMenuOpen((open) => !open)}
+            data-testid="button-filter-category"
+          >
+            <span>{selectedCategory === 'ALL' ? 'All Categories' : selectedCategory}</span>
+            <ChevronDown size={14} aria-hidden="true" />
+          </button>
+          {isCategoryMenuOpen && (
+            <div className="gc-dropdown-menu" role="listbox" data-testid="menu-filter-category">
+              <button
+                type="button"
+                className={`gc-dropdown-item${selectedCategory === 'ALL' ? ' is-selected' : ''}`}
+                onClick={() => {
+                  setSelectedCategory('ALL');
+                  setIsCategoryMenuOpen(false);
+                }}
+              >
+                <span>All Categories ({cards.length} cards)</span>
+                {selectedCategory === 'ALL' && <Check size={14} aria-hidden="true" />}
+              </button>
+              {categories.map((cat) => (
+                <button
+                  type="button"
+                  key={cat.name}
+                  className={`gc-dropdown-item${selectedCategory === cat.name ? ' is-selected' : ''}`}
+                  onClick={() => {
+                    setSelectedCategory(cat.name);
+                    setIsCategoryMenuOpen(false);
+                  }}
+                >
+                  <span>
+                    {cat.name} ({cat.count} cards)
+                  </span>
+                  {selectedCategory === cat.name && <Check size={14} aria-hidden="true" />}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <button
+          type="button"
+          className={`gc-filter-btn${isFiltersOpen || activeFilterCount > 0 ? ' is-active' : ''}`}
+          aria-expanded={isFiltersOpen}
+          onClick={() => setIsFiltersOpen((open) => !open)}
+          data-testid="button-toggle-filters"
+        >
+          <Filter size={14} aria-hidden="true" />
+          <span>Filters</span>
+          {activeFilterCount > 0 && <span className="gc-filter-badge">{activeFilterCount}</span>}
+        </button>
+      </div>
+
+      {isFiltersOpen && (
+        <div className="gc-filters-panel" data-testid="panel-card-filters">
+          <div className="gc-filter-field">
+            <label htmlFor="gc-brand-filter">Brand</label>
+            <select
+              id="gc-brand-filter"
+              className="gc-filter-select"
+              value={brandFilter}
+              onChange={(e) => setBrandFilter(e.target.value)}
+            >
+              <option value="ALL">All Brands</option>
+              <option value="VISA">VISA</option>
+              <option value="MASTERCARD">MASTERCARD</option>
+            </select>
+          </div>
+          <div className="gc-filter-field">
+            <label htmlFor="gc-type-filter">Card Type</label>
+            <select
+              id="gc-type-filter"
+              className="gc-filter-select"
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+            >
+              <option value="ALL">All Types</option>
+              <option value="PREPAID EGIFT">PREPAID EGIFT</option>
+              <option value="PREPAID PHYSICAL">PREPAID PHYSICAL</option>
+            </select>
+          </div>
+          <div className="gc-filter-field">
+            <label htmlFor="gc-region-filter">Region</label>
+            <select
+              id="gc-region-filter"
+              className="gc-filter-select"
+              value={regionFilter}
+              onChange={(e) => setRegionFilter(e.target.value)}
+            >
+              <option value="ALL">All Regions</option>
+              {regions.map((r) => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="gc-filter-field">
+            <label htmlFor="gc-denom-filter">Denomination</label>
+            <select
+              id="gc-denom-filter"
+              className="gc-filter-select"
+              value={denominationFilter}
+              onChange={(e) => setDenominationFilter(e.target.value)}
+            >
+              <option value="ALL">All Denominations</option>
+              {denominations.map((d) => (
+                <option key={d} value={String(d)}>
+                  ${d.toFixed(0)}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      )}
+
+      <div className="gc-action-bar">
+        <div className="gc-action-left">
+          <button
+            type="button"
+            className="gc-buy-selected-btn"
+            disabled={selectedCardObjects.length === 0}
+            onClick={() => openCheckout(selectedCardObjects)}
+            data-testid="button-buy-selected"
+          >
+            <ShoppingCart size={14} aria-hidden="true" />
+            <span>Buy Selected ({selectedCardObjects.length})</span>
+          </button>
+
+          <div className="gc-col-vis-wrap" ref={columnsMenuRef}>
+            <span className="gc-col-vis-label">Column Visibility</span>
+            <button
+              type="button"
+              className="gc-col-btn"
+              aria-expanded={isColumnsMenuOpen}
+              onClick={() => setIsColumnsMenuOpen((open) => !open)}
+              data-testid="button-column-visibility"
+            >
+              <span>Columns</span>
+              <ChevronDown size={13} aria-hidden="true" />
+            </button>
+            {isColumnsMenuOpen && (
+              <div className="gc-dropdown-menu is-left" role="menu" data-testid="menu-column-visibility">
+                {ALL_COLUMNS.map((col) => (
+                  <button
+                    type="button"
+                    key={col.key}
+                    role="menuitemcheckbox"
+                    aria-checked={visibleColumns[col.key]}
+                    className="gc-dropdown-item"
+                    onClick={() => toggleColumn(col.key)}
+                  >
+                    <span className="gc-dropdown-item-left">
+                      <span className="gc-check-slot">
+                        {visibleColumns[col.key] && <Check size={13} aria-hidden="true" />}
+                      </span>
+                      <span>{col.label}</span>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="gc-meta-right">
+          <span data-testid="text-cards-count">
+            Showing {filteredCards.length} of {cards.length} gift cards
+          </span>
+          <button
+            type="button"
+            className="gc-refresh-btn"
+            disabled={isLoading}
+            onClick={() => void loadCards()}
+            data-testid="button-refresh-cards"
+          >
+            <RefreshCw size={13} className={isLoading ? 'gc-spin' : undefined} aria-hidden="true" />
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      {loadError && (
+        <div className="gc-error-bar" role="alert">
+          <AlertCircle size={15} aria-hidden="true" />
+          <span>{loadError}</span>
+        </div>
+      )}
+
+      <section className="gc-table-card" aria-label="Vanilla prepaid gift cards catalog">
+        <div className="gc-table-scroll">
+          <table className="gc-table" data-testid="table-buy-cards">
+            <thead>
+              <tr>
+                <th style={{ width: 42 }}>
+                  <input
+                    type="checkbox"
+                    className="gc-checkbox"
+                    aria-label="Select all gift cards"
+                    checked={allFilteredSelected}
+                    onChange={toggleSelectAll}
+                  />
+                </th>
+                {visibleColumns.name && <th>Product</th>}
+                {visibleColumns.sku && <th>SKU</th>}
+                {visibleColumns.brand && <th>Brand</th>}
+                {visibleColumns.cardType && <th>Type</th>}
+                {visibleColumns.denomination && <th>Denomination</th>}
+                {visibleColumns.region && <th>Region</th>}
+                {visibleColumns.delivery && <th>Delivery</th>}
+                {visibleColumns.category && <th>Category</th>}
+                {visibleColumns.fee && <th>Fee</th>}
+                {visibleColumns.stock && <th>Stock</th>}
+                {visibleColumns.price && <th>Price</th>}
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {isLoading ? (
+                <tr>
+                  <td colSpan={13} className="gc-empty-state">
+                    <Loader2 size={16} className="gc-spin" style={{ display: 'inline', marginRight: 8 }} />
+                    Loading Vanilla prepaid gift cards...
+                  </td>
+                </tr>
+              ) : filteredCards.length === 0 ? (
+                <tr>
+                  <td colSpan={13} className="gc-empty-state">
+                    No Vanilla prepaid gift cards match your current search or filters.
+                  </td>
+                </tr>
+              ) : (
+                filteredCards.map((card) => {
+                  const checked = selectedIds.has(card.id);
+                  return (
+                    <tr key={card.id} className={checked ? 'is-checked' : undefined} data-testid={`row-card-${card.sku}`}>
+                      <td>
+                        <input
+                          type="checkbox"
+                          className="gc-checkbox"
+                          aria-label={`Select ${card.name}`}
+                          checked={checked}
+                          disabled={card.stock <= 0}
+                          onChange={() => toggleRow(card.id)}
+                        />
+                      </td>
+                      {visibleColumns.name && <td className="gc-product-name">{card.name}</td>}
+                      {visibleColumns.sku && <td className="gc-sku">{card.sku}</td>}
+                      {visibleColumns.brand && (
+                        <td>
+                          <span
+                            className={`gc-brand-pill ${card.brand === 'VISA' ? 'is-visa' : 'is-mc'}`}
+                          >
+                            {card.brand}
+                          </span>
+                        </td>
+                      )}
+                      {visibleColumns.cardType && <td>{card.cardType}</td>}
+                      {visibleColumns.denomination && (
+                        <td className="gc-num">
+                          {formatUsd(card.denominationUsd)} {card.currency}
+                        </td>
+                      )}
+                      {visibleColumns.region && <td>{card.region}</td>}
+                      {visibleColumns.delivery && <td>{card.delivery}</td>}
+                      {visibleColumns.category && (
+                        <td>
+                          <span className="gc-tag-pill">{card.category}</span>
+                        </td>
+                      )}
+                      {visibleColumns.fee && (
+                        <td className="gc-num">{formatUsd(card.activationFeeUsd)}</td>
+                      )}
+                      {visibleColumns.stock && (
+                        <td className="gc-num">
+                          {card.stock > 0 ? `${card.stock} avail.` : 'Out of stock'}
+                        </td>
+                      )}
+                      {visibleColumns.price && (
+                        <td className="gc-price">{formatUsd(card.priceUsd)}</td>
+                      )}
+                      <td>
+                        <div className="gc-row-actions">
+                          <button
+                            type="button"
+                            className="gc-info-btn"
+                            onClick={() => setInfoCard(card)}
+                            data-testid={`button-info-${card.sku}`}
+                          >
+                            <Info size={13} aria-hidden="true" />
+                            <span>Info</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="gc-buy-btn"
+                            disabled={card.stock <= 0}
+                            onClick={() => openCheckout([card])}
+                            data-testid={`button-buy-${card.sku}`}
+                          >
+                            <CreditCard size={13} aria-hidden="true" />
+                            <span>Buy</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      {infoCard && (
+        <div
+          className="gc-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="gc-info-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setInfoCard(null);
+          }}
+        >
+          <div className="gc-modal" data-testid="modal-card-info">
+            <div className="gc-modal-head">
+              <div>
+                <h2 className="gc-modal-title" id="gc-info-modal-title">
+                  {infoCard.name}
+                </h2>
+                <span className="gc-sku">{infoCard.sku}</span>
+              </div>
+              <button
+                type="button"
+                className="gc-modal-close"
+                aria-label="Close details"
+                onClick={() => setInfoCard(null)}
+              >
+                <X size={15} />
+              </button>
+            </div>
+            <p className="gc-modal-desc">{infoCard.description}</p>
+            <div className="gc-detail-grid">
+              <div className="gc-detail-item">
+                <small>Network</small>
+                <strong>{infoCard.brand}</strong>
+              </div>
+              <div className="gc-detail-item">
+                <small>Card Type</small>
+                <strong>{infoCard.cardType}</strong>
+              </div>
+              <div className="gc-detail-item">
+                <small>Face Value</small>
+                <strong>
+                  {formatUsd(infoCard.denominationUsd)} {infoCard.currency}
+                </strong>
+              </div>
+              <div className="gc-detail-item">
+                <small>Activation Fee</small>
+                <strong>{formatUsd(infoCard.activationFeeUsd)}</strong>
+              </div>
+              <div className="gc-detail-item">
+                <small>Region / Delivery</small>
+                <strong>
+                  {infoCard.region} · {infoCard.delivery}
+                </strong>
+              </div>
+              <div className="gc-detail-item">
+                <small>Total Price</small>
+                <strong>{formatUsd(infoCard.priceUsd)}</strong>
+              </div>
+            </div>
+            <div className="gc-modal-actions">
+              <button type="button" className="gc-info-btn" onClick={() => setInfoCard(null)}>
+                Close
+              </button>
+              <button
+                type="button"
+                className="gc-buy-btn"
+                disabled={infoCard.stock <= 0}
+                onClick={() => {
+                  const target = infoCard;
+                  setInfoCard(null);
+                  openCheckout([target]);
+                }}
+              >
+                <ShoppingCart size={13} aria-hidden="true" />
+                <span>Purchase ({formatUsd(infoCard.priceUsd)})</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {checkoutCards && (
+        <div
+          className="gc-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="gc-checkout-modal-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget && !isPurchasing) setCheckoutCards(null);
+          }}
+        >
+          <div className="gc-modal" data-testid="modal-card-checkout">
+            <div className="gc-modal-head">
+              <h2 className="gc-modal-title" id="gc-checkout-modal-title">
+                {completedOrders ? 'Order Confirmed' : 'Confirm Gift Card Purchase'}
+              </h2>
+              <button
+                type="button"
+                className="gc-modal-close"
+                aria-label="Close checkout"
+                disabled={isPurchasing}
+                onClick={() => setCheckoutCards(null)}
+              >
+                <X size={15} />
+              </button>
+            </div>
+
+            {completedOrders ? (
+              <>
+                <div className="gc-success-box">
+                  <CheckCircle2 size={18} style={{ flexShrink: 0, marginTop: 1 }} aria-hidden="true" />
+                  <div>
+                    <strong>Purchase complete.</strong> Your Vanilla prepaid gift card order has been recorded.
+                  </div>
+                </div>
+                <div className="gc-order-list">
+                  {completedOrders.map((order) => (
+                    <div className="gc-order-row" key={order.id}>
+                      <div>
+                        <div style={{ fontWeight: 650 }}>{order.cardName}</div>
+                        <div className="gc-sku">{order.orderCode}</div>
+                      </div>
+                      <strong className="gc-num">{formatUsd(order.totalPriceUsd)}</strong>
+                    </div>
+                  ))}
+                </div>
+                <div className="gc-modal-actions">
+                  <button
+                    type="button"
+                    className="gc-buy-btn"
+                    onClick={() => setCheckoutCards(null)}
+                  >
+                    Done
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <div className="gc-order-list">
+                  {checkoutCards.map((card) => (
+                    <div className="gc-order-row" key={card.id}>
+                      <div>
+                        <div style={{ fontWeight: 650 }}>{card.name}</div>
+                        <div style={{ fontSize: 11, color: 'var(--gc-muted)' }}>
+                          {card.sku} · {card.delivery}
+                        </div>
+                      </div>
+                      <strong className="gc-num">{formatUsd(card.priceUsd)}</strong>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="gc-summary-box">
+                  <div className="gc-summary-line">
+                    <span style={{ color: 'var(--gc-muted)' }}>Order Total</span>
+                    <strong className="gc-num">{formatUsd(checkoutTotalUsd)}</strong>
+                  </div>
+                  <div className="gc-summary-line">
+                    <span style={{ color: 'var(--gc-muted)' }}>Available Balance</span>
+                    <strong className="gc-num">
+                      {balanceUsd !== null ? formatUsd(balanceUsd) : '—'}
+                    </strong>
+                  </div>
+                </div>
+
+                {!hasEnoughBalance && (
+                  <div className="gc-error-bar" role="status">
+                    <AlertCircle size={15} aria-hidden="true" />
+                    <span>
+                      Insufficient balance for this purchase. Deposit funds first to complete checkout.
+                    </span>
+                  </div>
+                )}
+
+                {purchaseError && (
+                  <div className="gc-error-bar" role="alert">
+                    <AlertCircle size={15} aria-hidden="true" />
+                    <span>{purchaseError}</span>
+                  </div>
+                )}
+
+                <div className="gc-modal-actions">
+                  <button
+                    type="button"
+                    className="gc-info-btn"
+                    disabled={isPurchasing}
+                    onClick={() => setCheckoutCards(null)}
+                  >
+                    Cancel
+                  </button>
+                  {!hasEnoughBalance ? (
+                    <Link
+                      href="/account/deposit"
+                      className="gc-buy-btn"
+                      style={{ textDecoration: 'none' }}
+                      onClick={() => setCheckoutCards(null)}
+                    >
+                      <Wallet size={13} aria-hidden="true" />
+                      <span>Deposit Funds</span>
+                    </Link>
+                  ) : (
+                    <button
+                      type="button"
+                      className="gc-buy-btn"
+                      disabled={isPurchasing}
+                      onClick={() => void confirmPurchase()}
+                      data-testid="button-confirm-purchase"
+                    >
+                      {isPurchasing ? (
+                        <>
+                          <Loader2 size={13} className="gc-spin" aria-hidden="true" />
+                          <span>Processing...</span>
+                        </>
+                      ) : (
+                        <>
+                          <ShoppingCart size={13} aria-hidden="true" />
+                          <span>Pay {formatUsd(checkoutTotalUsd)}</span>
+                        </>
+                      )}
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

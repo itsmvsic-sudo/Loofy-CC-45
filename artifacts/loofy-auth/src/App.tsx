@@ -67,6 +67,7 @@ import {
 import { ApplyRolesPage } from '@/components/account/ApplyRolesPage';
 import { AccountSettingsPage } from '@/components/account/AccountSettingsPage';
 import { MyDepositsPage } from '@/components/account/MyDepositsPage';
+import { BuyCardsPage } from '@/components/account/BuyCardsPage';
 
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -250,6 +251,7 @@ function AccountPage() {
   const isApplyRolesPage = accountPath === '/account/apply-roles';
   const isSettingsPage = accountPath === '/account/settings';
   const isMyDepositsPage = accountPath === '/account/my-deposits';
+  const isBuyCardsPage = accountPath === '/account/buy-cards';
   const [balanceUsd, setBalanceUsd] = useState<number | null>(null);
   const [depositStats, setDepositStats] = useState<DepositStats | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -426,10 +428,15 @@ function AccountPage() {
               <div className="account-brand"><Brand compact /></div>
             </div>
             <div className="account-sidebar-actions">
-              <button type="button" className="account-sidebar-action" disabled title="Shop is not available yet">
+              <Link
+                href="/account/buy-cards"
+                className="account-sidebar-action"
+                onClick={() => setIsSidebarOpen(false)}
+                data-testid="button-sidebar-shop"
+              >
                 <ShoppingBag size={14} aria-hidden="true" />
                 <span>Shop</span>
-              </button>
+              </Link>
               <Link
                 href="/account/deposit"
                 className="account-sidebar-action"
@@ -452,7 +459,9 @@ function AccountPage() {
               {group.items.map(({ label, icon: Icon }) => {
                 const href = label === 'Home'
                   ? '/account'
-                  : label === 'Referral'
+                  : label === 'Buy Cards'
+                    ? '/account/buy-cards'
+                    : label === 'Referral'
                     ? '/account/referral'
                     : label === 'Deposit'
                       ? '/account/deposit'
@@ -473,7 +482,9 @@ function AccountPage() {
                                   : label === 'Account Settings'
                                     ? '/account/settings'
                                     : null;
-                const active = isReferralPage
+                const active = isBuyCardsPage
+                  ? label === 'Buy Cards'
+                  : isReferralPage
                   ? label === 'Referral'
                   : isDepositPage
                     ? label === 'Deposit'
@@ -613,7 +624,9 @@ function AccountPage() {
             </button>
             <div className="account-crumb" data-testid="text-current-section">
               Dashboard <span>/</span>{' '}
-              {isDepositPage
+              {isBuyCardsPage
+                ? 'Buy Cards'
+                : isDepositPage
                 ? 'Deposit'
                 : isMyDepositsPage
                   ? 'My Deposits'
@@ -734,6 +747,8 @@ function AccountPage() {
               <AccountSettingsPage />
             ) : isMyDepositsPage ? (
               <MyDepositsPage />
+            ) : isBuyCardsPage ? (
+              <BuyCardsPage balanceUsd={balanceUsd} onBalanceUpdated={() => void refreshSummary()} />
             ) : (
               <HomeDashboard balanceUsd={balanceUsd} depositStats={depositStats} />
             )}
@@ -871,6 +886,7 @@ function ClerkProviderWithRoutes() {
         <RoutedErrorBoundary>
           <Switch>
             <Route path="/" component={HomeRedirect} />
+            <Route path="/account/buy-cards" component={AccountRoute} />
             <Route path="/account/deposit" component={AccountRoute} />
             <Route path="/account/my-deposits" component={AccountRoute} />
             <Route path="/account/redeem" component={AccountRoute} />

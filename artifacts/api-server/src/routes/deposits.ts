@@ -5,6 +5,7 @@ import { and, desc, eq, lt } from "drizzle-orm";
 import {
   db,
   depositsTable,
+  giftCardOrdersTable,
   manualDepositRequestsTable,
   redeemCodesTable,
   referralRewardsTable,
@@ -329,11 +330,20 @@ router.get("/account/summary", async (req, res): Promise<void> => {
         ),
       );
 
-    const [cryptoRows, manualRows, redeemedRows, referralRewardRows] = await Promise.all([
+    const [cryptoRows, manualRows, redeemedRows, referralRewardRows, giftCardOrderRows] = await Promise.all([
       db.select().from(depositsTable).where(eq(depositsTable.userId, userId)),
       db.select().from(manualDepositRequestsTable).where(eq(manualDepositRequestsTable.userId, userId)),
       db.select().from(redeemCodesTable).where(eq(redeemCodesTable.redeemedBy, userId)),
       db.select().from(referralRewardsTable).where(eq(referralRewardsTable.referrerUserId, userId)),
+      db
+        .select()
+        .from(giftCardOrdersTable)
+        .where(
+          and(
+            eq(giftCardOrdersTable.userId, userId),
+            eq(giftCardOrdersTable.status, "completed"),
+          ),
+        ),
     ]);
 
     const paidAmounts: number[] = [];
@@ -363,7 +373,8 @@ router.get("/account/summary", async (req, res): Promise<void> => {
     const paidAmountUsd = paidAmounts.reduce((sum, v) => sum + v, 0);
     const redeemedAmountUsd = redeemedRows.reduce((sum, r) => sum + Number(r.amountUsd), 0);
     const referralRewardsUsd = referralRewardRows.reduce((sum, r) => sum + Number(r.rewardAmountUsd), 0);
-    const balanceUsd = Math.round((paidAmountUsd + redeemedAmountUsd + referralRewardsUsd) * 100) / 100;
+    const spentAmountUsd = giftCardOrderRows.reduce((sum, r) => sum + Number(r.totalPriceUsd), 0);
+    const balanceUsd = Math.round(Math.max(0, paidAmountUsd + redeemedAmountUsd + referralRewardsUsd - spentAmountUsd) * 100) / 100;
     const paidCount = paidAmounts.length;
     const totalCount = cryptoRows.length + manualRows.length;
     const averagePaidUsd = paidCount > 0 ? Math.round((paidAmountUsd / paidCount) * 100) / 100 : 0;

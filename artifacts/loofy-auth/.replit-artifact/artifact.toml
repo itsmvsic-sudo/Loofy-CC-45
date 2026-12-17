@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "Loofy.cc Account Portal"
+description = "A branded account access portal for Loofy.cc with sign-in, registration, password recovery, and policy pages."
+version = "1.0.0"
+id = "artifacts/loofy-auth"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 18725
+
+[services.development]
+run = "pnpm --filter @workspace/loofy-auth run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/loofy-auth", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/loofy-auth/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "18725"
+BASE_PATH = "/"

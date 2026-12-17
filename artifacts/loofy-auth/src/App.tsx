@@ -13,7 +13,6 @@ import { shadcn } from '@clerk/themes';
 import { Link, Route, Switch, Redirect, useLocation, Router as WouterRouter } from 'wouter';
 import {
   CircleDot,
-  ChevronRight,
   CircleHelp,
   ChevronDown,
   Coins,
@@ -52,6 +51,7 @@ import {
   CustomSignInPage,
   CustomSignUpPage,
 } from '@/components/auth/CustomAuthPages';
+import { HomeDashboard } from '@/components/account/HomeDashboard';
 
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -134,15 +134,17 @@ function Brand({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function LegalFooter({ className = '' }: { className?: string }) {
+function LegalFooter({ className = '', showLegalLinks = true }: { className?: string; showLegalLinks?: boolean }) {
   return (
     <footer className={`legal-footer ${className}`}>
       <div className="legal-footer-holiday">🎄 Merry Christmas! 🎅</div>
-      <div className="legal-footer-links">
-        <a href={`${basePath}/privacy`} data-testid="privacy-link">Privacy Policy</a>
-        <span className="legal-footer-dot" aria-hidden="true">·</span>
-        <a href={`${basePath}/terms`} data-testid="terms-link">Terms of Service</a>
-      </div>
+      {showLegalLinks && (
+        <div className="legal-footer-links">
+          <a href={`${basePath}/privacy`} data-testid="privacy-link">Privacy Policy</a>
+          <span className="legal-footer-dot" aria-hidden="true">·</span>
+          <a href={`${basePath}/terms`} data-testid="terms-link">Terms of Service</a>
+        </div>
+      )}
       <div className="legal-footer-copyright">Currently owned by loofy.cc and all rights reserved</div>
     </footer>
   );
@@ -546,26 +548,11 @@ function AccountPage() {
                 <div className="account-loading-line" style={{ width: 220, marginTop: 13 }} />
               </div>
             ) : (
-              <>
-                <div className="account-eyebrow"><span className="account-eyebrow-mark" /> Loofy.cc account</div>
-                <h1 className="account-heading" data-testid="text-account-greeting">
-                  Good to see you{user?.firstName ? `, ${user.firstName}` : ''}.
-                </h1>
-                <p className="account-subheading">
-                  Your account space is ready. Navigation is being prepared for what comes next.
-                </p>
-                <div className="account-empty-frame" data-testid="account-shell-placeholder">
-                  <div className="account-empty-inner">
-                    <div className="account-empty-symbol"><ChevronRight size={18} strokeWidth={1.7} /></div>
-                    <h2 className="account-empty-title">Your dashboard starts here</h2>
-                    <p className="account-empty-note">Account tools will appear here when they are ready.</p>
-                  </div>
-                </div>
-              </>
+              <HomeDashboard />
             )}
           </div>
         </section>
-        <LegalFooter className="account-footer" />
+        <LegalFooter className="account-footer" showLegalLinks={false} />
       </div>
     </main>
   );

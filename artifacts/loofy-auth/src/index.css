@@ -780,8 +780,8 @@ a { color: inherit; }
 }
 .account-signout:hover:not(:disabled) { border-color: #6d4947; background: #211918; color: #f0c7c4; }
 .account-signout:disabled { cursor: wait; opacity: .55; }
-.account-main { position: relative; min-height: calc(100dvh - 56px); padding: clamp(28px, 5vw, 58px); }
-.account-content { width: min(790px, 100%); margin: 0 auto; }
+.account-main { position: relative; min-height: calc(100dvh - 56px); padding: clamp(14px, 1.2vw, 20px) clamp(12px, 1.3vw, 18px); }
+.account-content { width: 100%; margin: 0; }
 .account-eyebrow { display: flex; align-items: center; gap: 9px; color: #929995; font-size: 10px; font-weight: 650; letter-spacing: .13em; text-transform: uppercase; }
 .account-eyebrow-mark { width: 17px; height: 1px; background: #df625d; }
 .account-heading { margin: 17px 0 0; color: #f0efea; font-family: 'Manrope', sans-serif; font-size: clamp(30px, 4vw, 43px); font-weight: 700; letter-spacing: -.065em; line-height: 1.08; }

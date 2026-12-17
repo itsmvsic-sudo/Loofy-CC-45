@@ -1,0 +1,28 @@
+[Unit]
+Description=Loofy.cc API service
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=loofy
+Group=loofy
+WorkingDirectory=/opt/loofy
+EnvironmentFile=/etc/loofy/loofy.env
+Environment=NODE_ENV=production
+Environment=PORT=8080
+ExecStart=/usr/bin/node --enable-source-maps /opt/loofy/artifacts/api-server/dist/index.mjs
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+
+[Install]
+WantedBy=multi-user.target

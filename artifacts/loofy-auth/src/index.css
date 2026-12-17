@@ -111,35 +111,50 @@ a { color: inherit; }
 .brand-mark {
   display: block;
   flex: 0 0 auto;
-  object-fit: cover;
-  border: 1px solid rgba(255, 255, 255, .14);
-  border-radius: 5px;
+  object-fit: contain;
+  background: transparent;
 }
-.brand-mark-compact { width: 40px; height: 30px; }
-.brand-mark-large { width: 48px; height: 36px; }
+.brand-mark-compact { height: 34px; width: auto; }
+.brand-mark-large { height: 42px; width: auto; }
 .page-enter { animation: page-in .55s cubic-bezier(.22,.7,.24,1) both; }
 @keyframes page-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
 
 .auth-page {
-  display: flex;
+  display: grid;
+  grid-template-rows: auto minmax(max-content, 1fr) auto;
   min-height: 100dvh;
-  align-items: flex-start;
-  justify-content: center;
-  padding: 60px 18px 32px;
+  align-items: center;
+  justify-items: center;
+  padding: 28px 18px;
+}
+.auth-brand-top {
+  position: relative;
+  z-index: 1;
+  grid-row: 1;
+  align-self: start;
+  justify-self: center;
 }
 .auth-page-content {
   position: relative;
   z-index: 1;
   display: flex;
+  grid-row: 2;
   width: min(320px, 100%);
   flex-direction: column;
   align-items: center;
+  justify-content: center;
+}
+.auth-footer {
+  position: relative;
+  z-index: 2;
+  grid-row: 3;
+  align-self: end;
+  justify-self: center;
+  margin: 0;
+  padding: 0;
 }
 .auth-brand { margin-bottom: 30px; }
-.auth-sign-in .auth-brand { margin-bottom: 63px; }
 .auth-sign-in .auth-form { margin-top: 8px; }
-.auth-sign-in .auth-page-content > footer { margin-top: 56px; }
-.auth-page:has(.auth-signup) .auth-page-content > footer { margin-top: 28px; }
 
 .auth-form-wrap { width: 100%; }
 .auth-copy { margin: 0; text-align: center; }
@@ -232,13 +247,100 @@ a { color: inherit; }
   color: #e4e5e2;
   text-underline-offset: 2px;
 }
-.auth-captcha-slot {
+.captcha-wrap { width: 100%; }
+.captcha-row {
   display: flex;
-  min-height: 48px;
+  min-height: 56px;
+  align-items: center;
+  gap: 7px;
+  border: 1px solid #303638;
+  border-radius: 5px;
+  background: #151719;
+  padding: 6px;
+}
+.captcha-image {
+  display: flex;
+  width: 124px;
+  height: 42px;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
+  overflow: hidden;
+  border: 1px solid #303638;
+  border-radius: 3px;
+  background: #151719;
+  color: #919896;
+  font-size: 10px;
 }
-.auth-page:has(.auth-signup) .auth-captcha-slot { min-height: 54px; }
+.captcha-image img { display: block; width: 100%; height: 100%; }
+.captcha-row > input {
+  width: 0;
+  min-width: 0;
+  height: 40px;
+  flex: 1 1 auto;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  padding: 0 3px;
+  color: #f0f0eb;
+  font: inherit;
+  font-size: 12px;
+}
+.captcha-row > input::placeholder { color: #858c8c; opacity: 1; }
+.captcha-refresh {
+  display: grid;
+  width: 28px;
+  height: 34px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  background: transparent;
+  color: #858c8c;
+  cursor: pointer;
+}
+.captcha-refresh:disabled { cursor: wait; opacity: .55; }
+.auth-hint {
+  margin: -1px 0 0;
+  color: #919896;
+  font-size: 10px;
+  font-weight: 400;
+}
+.auth-toast {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  z-index: 100;
+  display: flex;
+  width: min(500px, calc(100vw - 32px));
+  min-height: 42px;
+  align-items: center;
+  gap: 12px;
+  transform: translateX(-50%);
+  border: 1px solid #53383b;
+  border-left: 3px solid #df7772;
+  border-radius: 8px;
+  background: rgba(18, 20, 23, .97);
+  padding: 9px 10px 9px 13px;
+  color: #e7a5a0;
+  font-size: 12px;
+  line-height: 1.4;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, .4);
+  backdrop-filter: blur(12px);
+}
+.auth-toast > span { flex: 1 1 auto; }
+.auth-toast > button {
+  display: grid;
+  width: 26px;
+  height: 26px;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: #b6a09e;
+  cursor: pointer;
+}
+.auth-toast > button:hover { background: rgba(255, 255, 255, .08); color: #fff; }
 .auth-submit {
   width: 100%;
   height: 30px;
@@ -261,12 +363,6 @@ a { color: inherit; }
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
-}
-.auth-message {
-  margin: 0;
-  color: #edaaa5;
-  font-size: 10px;
-  line-height: 1.4;
 }
 .auth-switch {
   margin: 16px 0 0;
@@ -382,20 +478,37 @@ a { color: inherit; }
 .cl-formFieldInput:focus { border-color: #72d8b5; box-shadow: 0 0 0 3px rgba(114, 216, 181, .12); }
 
 .policy-page {
+  display: grid;
+  grid-template-rows: auto minmax(max-content, 1fr) auto;
   min-height: 100dvh;
-  padding: 61px 18px 28px;
+  align-items: center;
+  justify-items: center;
+  padding: 28px 18px;
+}
+.policy-brand {
+  position: relative;
+  z-index: 1;
+  grid-row: 1;
+  align-self: start;
+  justify-self: center;
+  margin: 0;
 }
 .policy-wrap {
   position: relative;
   z-index: 1;
+  grid-row: 2;
+  align-self: center;
   width: min(500px, 100%);
-  margin: 0 auto;
+  margin: 0;
 }
-.policy-wrap > footer { margin-top: 28px; }
-.policy-brand {
-  display: flex;
-  justify-content: center;
-  margin-bottom: 20px;
+.policy-footer {
+  position: relative;
+  z-index: 1;
+  grid-row: 3;
+  align-self: end;
+  justify-self: center;
+  margin: 0;
+  padding: 0;
 }
 .policy-content h1 {
   margin: 0;
@@ -452,8 +565,40 @@ a { color: inherit; }
 .policy-actions a:first-child:hover { background: #fff; color: #141516; }
 
 @media (max-width: 540px) {
-  .auth-page { padding-top: 36px; }
-  .auth-brand { margin-bottom: 29px; }
-  .auth-sign-in .auth-brand { margin-bottom: 45px; }
-  .policy-page { padding-top: 46px; }
+  .auth-page,
+  .policy-page { padding-top: 22px; }
+}
+
+@media (max-width: 420px) {
+  .captcha-image { width: 36%; }
+  .captcha-row { gap: 4px; padding: 5px; }
+}
+
+@media (max-height: 650px) {
+  .auth-page,
+  .policy-page {
+    grid-template-rows: auto auto auto;
+    align-content: start;
+    row-gap: 20px;
+    padding-top: 20px;
+    padding-bottom: 18px;
+  }
+  .auth-page-content,
+  .policy-wrap {
+    align-self: start;
+  }
+  .auth-footer,
+  .policy-footer {
+    align-self: center;
+    padding: 0;
+  }
+  .policy-brand { margin-bottom: 12px; }
+  .policy-content h1 { font-size: 20px; }
+  .policy-date { font-size: 10px; }
+  .policy-sections { margin-top: 10px; }
+  .policy-section + .policy-section { margin-top: 6px; }
+  .policy-section h2 { font-size: 12px; }
+  .policy-section p { font-size: 11px; line-height: 1.35; }
+  .policy-actions { margin-top: 12px; }
+  .policy-actions a { min-height: 26px; }
 }

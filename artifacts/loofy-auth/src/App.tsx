@@ -1,4 +1,4 @@
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import {
   ClerkLoaded,
   ClerkLoading,
@@ -43,7 +43,7 @@ const clerkAppearance = {
     socialButtonsVariant: 'blockButton' as const,
     logoPlacement: 'inside' as const,
     logoLinkUrl: basePath || '/',
-    logoImageUrl: `${window.location.origin}${basePath}/logo.svg`,
+    logoImageUrl: `${window.location.origin}${basePath}/loofy-character-transparent.png`,
   },
   variables: {
     colorPrimary: '#83e2c2',
@@ -88,20 +88,20 @@ const clerkAppearance = {
 
 function Brand({ compact = false }: { compact?: boolean }) {
   return (
-    <a href={basePath || '/'} className={`inline-flex items-center ${compact ? 'gap-1.5' : 'gap-2.5'} no-underline`} aria-label="Loofy.cc home" data-testid="brand-home">
+    <a href={basePath || '/'} className={`inline-flex items-center ${compact ? 'gap-2' : 'gap-2.5'} no-underline`} aria-label="Loofy.cc home" data-testid="brand-home">
       <img
-        src={`${basePath}/loofy-character.png`}
+        src={`${basePath}/loofy-character-transparent.png`}
         alt="Loofy mascot"
         className={`brand-mark ${compact ? 'brand-mark-compact' : 'brand-mark-large'}`}
       />
-      <span className={`brand-wordmark text-[#f0f1eb] ${compact ? 'text-[17px]' : 'text-[20px]'}`}>loofy<span className="text-[#83e2c2]">.</span>cc</span>
+      <span className={`brand-wordmark text-[#f0f1eb] ${compact ? 'text-[19px]' : 'text-[22px]'}`}>loofy<span className="text-[#ef4444]">.cc</span></span>
     </a>
   );
 }
 
-function LegalFooter() {
+function LegalFooter({ className = '' }: { className?: string }) {
   return (
-    <footer className="mt-10 flex items-center justify-center gap-3 text-[12px] tracking-[.02em] text-[#7f8785]">
+    <footer className={`mt-auto pt-10 flex items-center justify-center gap-3 text-[12px] tracking-[.02em] text-[#7f8785] ${className}`}>
       <a className="transition-colors hover:text-[#b9c9c2]" href={`${basePath}/privacy`} data-testid="privacy-link">Privacy Policy</a>
       <span className="h-1 w-1 rounded-full bg-[#4b5552]" aria-hidden="true" />
       <a className="transition-colors hover:text-[#b9c9c2]" href={`${basePath}/terms`} data-testid="terms-link">Terms of Service</a>
@@ -122,11 +122,11 @@ function CustomSignInShell() {
   return (
     <main className="page-shell auth-page auth-sign-in">
       <div className="starfield" aria-hidden="true" />
+      <div className="auth-brand-top page-enter"><Brand compact /></div>
       <div className="auth-page-content page-enter" data-testid="sign-in-panel">
-        <div className="auth-brand"><Brand compact /></div>
         <CustomSignInPage />
-        <LegalFooter />
       </div>
+      <LegalFooter className="auth-footer" />
     </main>
   );
 }
@@ -135,11 +135,11 @@ function ClerkSignInPage() {
   return (
     <main className="page-shell auth-page">
       <div className="starfield" aria-hidden="true" />
+      <div className="auth-brand-top page-enter"><Brand compact /></div>
       <div className="auth-page-content page-enter" data-testid="sign-in-panel">
-        <div className="auth-brand"><Brand compact /></div>
         <SignIn routing="path" path={`${basePath}/sign-in`} signUpUrl={`${basePath}/sign-up`} />
-        <LegalFooter />
       </div>
+      <LegalFooter className="auth-footer" />
     </main>
   );
 }
@@ -154,11 +154,11 @@ function ForgotPasswordShell() {
   return (
     <main className="page-shell auth-page auth-forgot-page">
       <div className="starfield" aria-hidden="true" />
+      <div className="auth-brand-top page-enter"><Brand compact /></div>
       <div className="auth-page-content page-enter" data-testid="forgot-password-panel">
-        <div className="auth-brand"><Brand compact /></div>
         <CustomForgotPasswordPage />
-        <LegalFooter />
       </div>
+      <LegalFooter className="auth-footer" />
     </main>
   );
 }
@@ -167,11 +167,11 @@ function SignUpPage() {
   return (
     <main className="page-shell auth-page">
       <div className="starfield" aria-hidden="true" />
+      <div className="auth-brand-top page-enter"><Brand compact /></div>
       <div className="auth-page-content page-enter" data-testid="sign-up-panel">
-        <div className="auth-brand"><Brand compact /></div>
         <CustomSignUpPage />
-        <LegalFooter />
       </div>
+      <LegalFooter className="auth-footer" />
     </main>
   );
 }
@@ -264,29 +264,38 @@ const policies = {
 
 function PolicyPage({ kind }: { kind: 'terms' | 'privacy' }) {
   const policy = policies[kind];
+  const [currentDate, setCurrentDate] = useState(() => new Date());
+  useEffect(() => {
+    const nextMidnight = new Date();
+    nextMidnight.setHours(24, 0, 0, 0);
+    const timeout = window.setTimeout(
+      () => setCurrentDate(new Date()),
+      Math.max(0, nextMidnight.getTime() - Date.now()),
+    );
+    return () => window.clearTimeout(timeout);
+  }, [currentDate]);
+  const lastUpdated = new Intl.DateTimeFormat('en-US').format(currentDate);
   return (
     <main className="page-shell policy-page">
       <div className="starfield" aria-hidden="true" />
-      <div className="policy-wrap page-enter">
-        <div className="policy-brand"><Brand compact /></div>
-        <article className="policy-content">
-          <h1>{policy.heading}</h1>
-          <p className="policy-date">Last updated: December 17, 2026</p>
-          <div className="policy-sections">
-            {policy.sections.map(([title, text], index) => (
-              <section key={title} className="policy-section">
-                <h2>{index + 1}. {title}</h2>
-                <p>{text}</p>
-              </section>
-            ))}
-          </div>
-          <div className="policy-actions">
-            <Link href={`${basePath}/sign-up`} data-testid="policy-register">Back to Register</Link>
-            <Link href={`${basePath}/sign-in`} data-testid="policy-login">Back to Login</Link>
-          </div>
-        </article>
-        <LegalFooter />
-      </div>
+      <div className="policy-brand page-enter"><Brand compact /></div>
+      <article className="policy-content policy-wrap page-enter">
+        <h1>{policy.heading}</h1>
+        <p className="policy-date">Last updated: {lastUpdated}</p>
+        <div className="policy-sections">
+          {policy.sections.map(([title, text], index) => (
+            <section key={title} className="policy-section">
+              <h2>{index + 1}. {title}</h2>
+              <p>{text}</p>
+            </section>
+          ))}
+        </div>
+        <div className="policy-actions">
+          <Link href={`${basePath}/sign-up`} data-testid="policy-register">Back to Register</Link>
+          <Link href={`${basePath}/sign-in`} data-testid="policy-login">Back to Login</Link>
+        </div>
+      </article>
+      <LegalFooter className="policy-footer" />
     </main>
   );
 }

@@ -10,6 +10,8 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: captcha
+    description: Text CAPTCHA challenges for account flows
 paths:
   /healthz:
     get:
@@ -24,6 +26,42 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /auth/captcha/challenge:
+    post:
+      operationId: createCaptchaChallenge
+      tags: [captcha]
+      summary: Create a text CAPTCHA challenge
+      responses:
+        "200":
+          description: Challenge image; the signed answer is stored in an HTTP-only cookie
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CaptchaChallengeResponse"
+  /auth/captcha/verify:
+    post:
+      operationId: verifyCaptchaChallenge
+      tags: [captcha]
+      summary: Verify the current text CAPTCHA answer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CaptchaVerificationInput"
+      responses:
+        "200":
+          description: CAPTCHA answer accepted
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CaptchaVerificationResponse"
+        "400":
+          description: CAPTCHA answer is missing, expired, or incorrect
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ApiError"
 components:
   schemas:
     HealthStatus:
@@ -33,4 +71,44 @@ components:
           type: string
       required:
         - status
+    CaptchaChallengeResponse:
+      type: object
+      properties:
+        challengeId:
+          type: string
+          pattern: "^[a-f0-9]{24}$"
+          description: Per-challenge identifier used to isolate concurrent browser tabs
+        imageSvg:
+          type: string
+          description: Rendered challenge image; does not include the challenge answer as a separate value
+      required:
+        - challengeId
+        - imageSvg
+    CaptchaVerificationInput:
+      type: object
+      properties:
+        challengeId:
+          type: string
+          pattern: "^[a-f0-9]{24}$"
+        code:
+          type: string
+          minLength: 1
+          maxLength: 5
+      required:
+        - challengeId
+        - code
+    CaptchaVerificationResponse:
+      type: object
+      properties:
+        valid:
+          type: boolean
+      required:
+        - valid
+    ApiError:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
 

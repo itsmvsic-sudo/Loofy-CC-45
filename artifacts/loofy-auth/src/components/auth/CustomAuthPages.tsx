@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Eye, EyeOff, RefreshCw } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Eye, EyeOff, RefreshCw, X } from 'lucide-react';
 import { useSignIn, useSignUp } from '@clerk/react';
 import { Link, useLocation } from 'wouter';
+import { createCaptchaChallenge, verifyCaptchaChallenge } from '@workspace/api-client-react';
 
 const basePath = import.meta.env.BASE_URL.replace(/\/$/, '');
 
@@ -23,8 +24,146 @@ function generatePassword() {
   return Array.from(bytes, (byte) => alphabet[byte % alphabet.length]).join('');
 }
 
+function useTextCaptcha() {
+  const [imageSvg, setImageSvg] = useState('');
+  const [challengeId, setChallengeId] = useState('');
+  const [code, setCode] = useState('');
+  const [isLoading, setIsLoading] = useState(true);
+  const [isChecking, setIsChecking] = useState(false);
+  const [error, setError] = useState('');
+  const initialized = useRef(false);
+
+  const refresh = useCallback(async () => {
+    setIsLoading(true);
+    setError('');
+    try {
+      const challenge = await createCaptchaChallenge({ credentials: 'same-origin' });
+      setImageSvg(challenge.imageSvg);
+      setChallengeId(challenge.challengeId);
+      setCode('');
+      return true;
+    } catch {
+      setImageSvg('');
+      setChallengeId('');
+      setError('Could not load the CAPTCHA. Try refreshing.');
+      return false;
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (initialized.current) return;
+    initialized.current = true;
+    void refresh();
+  }, [refresh]);
+
+  const verify = useCallback(async () => {
+    if (!code.trim()) {
+      setError('Enter the CAPTCHA code.');
+      return false;
+    }
+    setIsChecking(true);
+    setError('');
+    try {
+      await verifyCaptchaChallenge({ challengeId, code: code.trim() }, { credentials: 'same-origin' });
+      setCode('');
+      void refresh();
+      return true;
+    } catch {
+      setCode('');
+      const refreshed = await refresh();
+      setError(
+        refreshed
+          ? 'That code did not match. Try the new image.'
+          : 'CAPTCHA verification is unavailable. Try refreshing.',
+      );
+      return false;
+    } finally {
+      setIsChecking(false);
+    }
+  }, [challengeId, code, refresh]);
+
+  return {
+    imageSvg,
+    challengeId,
+    code,
+    setCode,
+    error,
+    isBusy: isLoading || isChecking,
+    isReady: Boolean(imageSvg && challengeId),
+    refresh,
+    verify,
+  };
+}
+
+type TextCaptchaState = ReturnType<typeof useTextCaptcha>;
+
+function TextCaptcha({ captcha }: { captcha: TextCaptchaState }) {
+  const imageUrl = captcha.imageSvg
+    ? `data:image/svg+xml;charset=utf-8,${encodeURIComponent(captcha.imageSvg)}`
+    : '';
+
+  return (
+    <div className="captcha-wrap">
+      <div className="captcha-row">
+        <div className="captcha-image">
+          {imageUrl ? (
+            <img alt="CAPTCHA code image" data-testid="captcha-image" src={imageUrl} />
+          ) : (
+            <span>{captcha.isBusy ? 'Loading…' : 'Unavailable'}</span>
+          )}
+        </div>
+        <input
+          aria-label="Enter the CAPTCHA code"
+          autoComplete="off"
+          data-testid="input-captcha-code"
+          maxLength={5}
+          onChange={(event) => captcha.setCode(event.target.value)}
+          placeholder="Enter code"
+          spellCheck={false}
+          value={captcha.code}
+        />
+        <button
+          aria-label="Refresh CAPTCHA"
+          className="captcha-refresh"
+          data-testid="button-refresh-captcha"
+          disabled={captcha.isBusy}
+          onClick={() => void captcha.refresh()}
+          type="button"
+        >
+          <RefreshCw size={17} />
+        </button>
+      </div>
+      <AuthToast message={captcha.error} testId="captcha-error" />
+    </div>
+  );
+}
+
+function AuthToast({ message, testId = 'auth-toast' }: { message: string; testId?: string }) {
+  const [visible, setVisible] = useState(Boolean(message));
+
+  useEffect(() => {
+    setVisible(Boolean(message));
+    if (!message) return;
+    const timeout = window.setTimeout(() => setVisible(false), 5000);
+    return () => window.clearTimeout(timeout);
+  }, [message]);
+
+  if (!message || !visible) return null;
+  return (
+    <div className="auth-toast" role="status" aria-live="polite" data-testid={testId}>
+      <span>{message}</span>
+      <button aria-label="Dismiss notification" onClick={() => setVisible(false)} type="button">
+        <X size={15} />
+      </button>
+    </div>
+  );
+}
+
 export function CustomSignInPage() {
   const { signIn, fetchStatus } = useSignIn();
+  const captcha = useTextCaptcha();
   const [, setLocation] = useLocation();
   const [email, setEmail] = useState('');
   const [rememberMe, setRememberMe] = useState(false);
@@ -46,6 +185,7 @@ export function CustomSignInPage() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setMessage('');
+    if (!(await captcha.verify())) return;
     if (rememberMe) {
       window.localStorage.setItem('loofy-auth:remembered-email', email.trim());
     } else {
@@ -176,9 +316,9 @@ export function CustomSignInPage() {
               Forgot password?
             </Link>
           </div>
-          <div className="auth-captcha-slot"><div id="clerk-captcha" /></div>
-          {message && <p className="auth-message" role="alert" data-testid="login-error">{message}</p>}
-          <button className="auth-submit" data-testid="button-login" disabled={loading} type="submit">
+          <TextCaptcha captcha={captcha} />
+          <AuthToast message={message} testId="login-error" />
+          <button className="auth-submit" data-testid="button-login" disabled={loading || captcha.isBusy || !captcha.isReady || !captcha.code.trim()} type="submit">
             {loading ? 'Signing in…' : 'Login'}
           </button>
         </form>
@@ -197,7 +337,7 @@ export function CustomSignInPage() {
               value={code}
             />
           </label>
-          {message && <p className="auth-message" role="alert">{message}</p>}
+          <AuthToast message={message} />
           <button className="auth-submit" data-testid="button-verify-login" disabled={loading} type="submit">
             {loading ? 'Verifying…' : 'Verify'}
           </button>
@@ -224,6 +364,7 @@ export function CustomSignInPage() {
 
 export function CustomSignUpPage() {
   const { signUp, fetchStatus } = useSignUp();
+  const captcha = useTextCaptcha();
   const [, setLocation] = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -246,6 +387,11 @@ export function CustomSignUpPage() {
       setMessage('Please accept the Terms of Service and Privacy Policy to continue.');
       return;
     }
+    if (password.length < 8) {
+      setMessage('Use a password with at least 8 characters.');
+      return;
+    }
+    if (!(await captcha.verify())) return;
 
     try {
       const { error } = await signUp.password({
@@ -362,6 +508,7 @@ export function CustomSignUpPage() {
                 {showPassword ? <EyeOff size={13} /> : <Eye size={13} />}
               </button>
             </span>
+            <p className="auth-hint">Use at least 8 characters.</p>
           </div>
           <label className="auth-field">
             <span>Confirm password</span>
@@ -387,9 +534,9 @@ export function CustomSignUpPage() {
               <Link href={`${basePath}/privacy`} data-testid="signup-privacy-link">Privacy Policy</Link>
             </span>
           </label>
-          <div className="auth-captcha-slot"><div id="clerk-captcha" /></div>
-          {message && <p className="auth-message" role="alert" data-testid="signup-message">{message}</p>}
-          <button className="auth-submit" data-testid="button-signup" disabled={loading || !acceptedLegal} type="submit">
+          <TextCaptcha captcha={captcha} />
+          <AuthToast message={message} testId="signup-message" />
+          <button className="auth-submit" data-testid="button-signup" disabled={loading || captcha.isBusy || !captcha.isReady || !captcha.code.trim() || !acceptedLegal} type="submit">
             {loading ? 'Creating account…' : 'Create account'}
           </button>
         </form>
@@ -408,7 +555,7 @@ export function CustomSignUpPage() {
               value={code}
             />
           </label>
-          {message && <p className="auth-message" role="alert">{message}</p>}
+          <AuthToast message={message} />
           <button className="auth-submit" data-testid="button-verify-signup" disabled={loading} type="submit">
             {loading ? 'Verifying…' : 'Verify email'}
           </button>
@@ -435,6 +582,7 @@ export function CustomSignUpPage() {
 
 export function CustomForgotPasswordPage() {
   const { signIn, fetchStatus } = useSignIn();
+  const captcha = useTextCaptcha();
   const [, setLocation] = useLocation();
   const [email, setEmail] = useState('');
   const [code, setCode] = useState('');
@@ -447,6 +595,7 @@ export function CustomForgotPasswordPage() {
   const requestCode = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setMessage('');
+    if (!(await captcha.verify())) return;
     try {
       const { error: createError } = await signIn.create({ identifier: email.trim() });
       if (createError) {
@@ -484,6 +633,10 @@ export function CustomForgotPasswordPage() {
     setMessage('');
     if (password !== confirmPassword) {
       setMessage('The passwords do not match.');
+      return;
+    }
+    if (password.length < 8) {
+      setMessage('Use a password with at least 8 characters.');
       return;
     }
     try {
@@ -535,9 +688,9 @@ export function CustomForgotPasswordPage() {
               value={email}
             />
           </label>
-          <div className="auth-captcha-slot"><div id="clerk-captcha" /></div>
-          {message && <p className="auth-message" role="alert" data-testid="reset-error">{message}</p>}
-          <button className="auth-submit" data-testid="button-send-reset-code" disabled={loading} type="submit">
+          <TextCaptcha captcha={captcha} />
+          <AuthToast message={message} testId="reset-error" />
+          <button className="auth-submit" data-testid="button-send-reset-code" disabled={loading || captcha.isBusy || !captcha.isReady || !captcha.code.trim()} type="submit">
             {loading ? 'Sending…' : 'Send reset code'}
           </button>
         </form>
@@ -558,7 +711,7 @@ export function CustomForgotPasswordPage() {
               value={code}
             />
           </label>
-          {message && <p className="auth-message" role="alert">{message}</p>}
+          <AuthToast message={message} />
           <button className="auth-submit" data-testid="button-verify-reset-code" disabled={loading} type="submit">
             {loading ? 'Verifying…' : 'Verify code'}
           </button>
@@ -591,6 +744,7 @@ export function CustomForgotPasswordPage() {
               type="password"
               value={password}
             />
+            <p className="auth-hint">Use at least 8 characters.</p>
           </label>
           <label className="auth-field">
             <span>Confirm new password</span>
@@ -604,7 +758,7 @@ export function CustomForgotPasswordPage() {
               value={confirmPassword}
             />
           </label>
-          {message && <p className="auth-message" role="alert">{message}</p>}
+          <AuthToast message={message} />
           <button className="auth-submit" data-testid="button-save-new-password" disabled={loading} type="submit">
             {loading ? 'Updating…' : 'Update password'}
           </button>

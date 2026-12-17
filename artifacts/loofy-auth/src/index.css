@@ -647,6 +647,8 @@ a { color: inherit; }
   cursor: not-allowed;
 }
 .account-sidebar-action svg { color: #b7bfbb; }
+.account-sidebar-action[href] { cursor: pointer; text-decoration: none; transition: border-color .15s ease, background-color .15s ease; }
+.account-sidebar-action[href]:hover { border-color: #454c4f; background: #222629; }
 .account-sidebar-action:disabled { opacity: 1; }
 .account-sidebar-close { display: none; }
 .account-nav { min-height: 0; flex: 1; overflow-y: auto; padding: 4px 0 14px; scrollbar-width: thin; scrollbar-color: #34383a transparent; }

@@ -371,10 +371,15 @@ function AccountPage() {
                 <ShoppingBag size={14} aria-hidden="true" />
                 <span>Shop</span>
               </button>
-              <button type="button" className="account-sidebar-action" disabled title="Deposit is not available yet">
+              <Link
+                href="/account/deposit"
+                className="account-sidebar-action"
+                onClick={() => setIsSidebarOpen(false)}
+                data-testid="button-sidebar-deposit"
+              >
                 <CreditCard size={14} aria-hidden="true" />
                 <span>Deposit</span>
-              </button>
+              </Link>
             </div>
           </div>
           <button type="button" className="account-sidebar-close" aria-label="Close navigation" onClick={() => setIsSidebarOpen(false)} data-testid="button-close-sidebar">

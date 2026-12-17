@@ -54,6 +54,7 @@ import {
 import { HomeDashboard } from '@/components/account/HomeDashboard';
 import { TelegramJoinPrompt } from '@/components/account/TelegramJoinPrompt';
 import { ReferralPage } from '@/components/account/ReferralPage';
+import { DepositPage } from '@/components/account/DepositPage';
 
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -223,7 +224,9 @@ function AccountPage() {
   const { user, isLoaded } = useUser();
   const { signOut } = useClerk();
   const [location] = useLocation();
-  const isReferralPage = stripBase(location).replace(/\/$/, '') === '/account/referral';
+  const accountPath = stripBase(location).replace(/\/$/, '') || '/';
+  const isReferralPage = accountPath === '/account/referral';
+  const isDepositPage = accountPath === '/account/deposit';
   const [isSigningOut, setIsSigningOut] = useState(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
@@ -387,10 +390,14 @@ function AccountPage() {
                   ? '/account'
                   : label === 'Referral'
                     ? '/account/referral'
+                    : label === 'Deposit'
+                      ? '/account/deposit'
                     : null;
                 const active = isReferralPage
                   ? label === 'Referral'
-                  : label === 'Home' && stripBase(location).replace(/\/$/, '') === '/account';
+                  : isDepositPage
+                    ? label === 'Deposit'
+                    : label === 'Home' && accountPath === '/account';
                 const testId = `nav-item-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 
                 if (href) {
@@ -508,7 +515,7 @@ function AccountPage() {
             >
               {isSidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
             </button>
-            <div className="account-crumb" data-testid="text-current-section">Dashboard <span>/</span> {isReferralPage ? 'Referral' : 'Home'}</div>
+            <div className="account-crumb" data-testid="text-current-section">Dashboard <span>/</span> {isDepositPage ? 'Deposit' : isReferralPage ? 'Referral' : 'Home'}</div>
           </div>
           <div className="account-topbar-right">
             <div className="account-balance-pill" aria-label="Wallet balance unavailable because wallet data is not connected" data-testid="account-balance">
@@ -579,7 +586,7 @@ function AccountPage() {
                 <div className="account-loading-line" style={{ width: 220, marginTop: 13 }} />
               </div>
             ) : (
-              isReferralPage ? <ReferralPage /> : <HomeDashboard />
+              isDepositPage ? <DepositPage /> : isReferralPage ? <ReferralPage /> : <HomeDashboard />
             )}
           </div>
         </section>
@@ -715,6 +722,7 @@ function ClerkProviderWithRoutes() {
         <RoutedErrorBoundary>
           <Switch>
             <Route path="/" component={HomeRedirect} />
+            <Route path="/account/deposit" component={AccountRoute} />
             <Route path="/account/referral" component={AccountRoute} />
             <Route path="/account" component={AccountRoute} />
             <Route path="/forgot-password" component={ForgotPasswordShell} />

@@ -1,0 +1,1 @@
+- [Gift card deposits](gift-card-deposits.md) — user confirmed deposits fund gift cards only.

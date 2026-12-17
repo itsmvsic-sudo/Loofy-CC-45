@@ -5,6 +5,9 @@ import depositsRouter from "./deposits";
 import redeemRouter from "./redeem";
 import referralsRouter from "./referrals";
 import leaderboardRouter from "./leaderboard";
+import vipRouter from "./vip";
+import ticketsRouter from "./tickets";
+import roleApplicationsRouter from "./roleApplications";
 
 const router: IRouter = Router();
 
@@ -14,5 +17,8 @@ router.use(depositsRouter);
 router.use(redeemRouter);
 router.use(referralsRouter);
 router.use(leaderboardRouter);
+router.use(vipRouter);
+router.use(ticketsRouter);
+router.use(roleApplicationsRouter);
 
 export default router;

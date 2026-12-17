@@ -58,6 +58,13 @@ import { ReferralPage } from '@/components/account/ReferralPage';
 import { DepositPage } from '@/components/account/DepositPage';
 import { RedeemCodePage } from '@/components/account/RedeemCodePage';
 import { LeaderboardPage } from '@/components/account/LeaderboardPage';
+import { VipPage } from '@/components/account/VipPage';
+import {
+  CreateTicketPage,
+  MyTicketsPage,
+  TicketDetailsPage,
+} from '@/components/account/TicketsPages';
+import { ApplyRolesPage } from '@/components/account/ApplyRolesPage';
 
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -233,6 +240,12 @@ function AccountPage() {
   const isDepositPage = accountPath === '/account/deposit';
   const isRedeemPage = accountPath === '/account/redeem';
   const isLeaderboardPage = accountPath === '/account/leaderboard';
+  const isVipPage = accountPath === '/account/vip';
+  const isTicketsPage = accountPath === '/account/tickets';
+  const isCreateTicketPage = accountPath === '/account/tickets/create';
+  const ticketDetailMatch = accountPath.match(/^\/account\/tickets\/(\d+)$/);
+  const ticketDetailId = ticketDetailMatch?.[1] ?? null;
+  const isApplyRolesPage = accountPath === '/account/apply-roles';
   const [balanceUsd, setBalanceUsd] = useState<number | null>(null);
   const [depositStats, setDepositStats] = useState<DepositStats | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -470,7 +483,15 @@ function AccountPage() {
                         ? '/account/redeem'
                         : label === 'Leaderboard'
                           ? '/account/leaderboard'
-                          : null;
+                          : label === 'VIP & Free CC'
+                            ? '/account/vip'
+                            : label === 'My Tickets'
+                              ? '/account/tickets'
+                              : label === 'Create Ticket'
+                                ? '/account/tickets/create'
+                                : label === 'Apply Seller / Reseller'
+                                  ? '/account/apply-roles'
+                                  : null;
                 const active = isReferralPage
                   ? label === 'Referral'
                   : isDepositPage
@@ -479,7 +500,15 @@ function AccountPage() {
                       ? label === 'Redeem Code'
                       : isLeaderboardPage
                         ? label === 'Leaderboard'
-                        : label === 'Home' && accountPath === '/account';
+                        : isVipPage
+                          ? label === 'VIP & Free CC'
+                          : isTicketsPage || Boolean(ticketDetailId)
+                            ? label === 'My Tickets'
+                            : isCreateTicketPage
+                              ? label === 'Create Ticket'
+                              : isApplyRolesPage
+                                ? label === 'Apply Seller / Reseller'
+                                : label === 'Home' && accountPath === '/account';
                 const testId = `nav-item-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 
                 if (href) {
@@ -598,7 +627,26 @@ function AccountPage() {
               {isSidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
             </button>
             <div className="account-crumb" data-testid="text-current-section">
-              Dashboard <span>/</span> {isDepositPage ? 'Deposit' : isReferralPage ? 'Referral' : isRedeemPage ? 'Redeem Code' : isLeaderboardPage ? 'Leaderboard' : 'Home'}
+              Dashboard <span>/</span>{' '}
+              {isDepositPage
+                ? 'Deposit'
+                : isReferralPage
+                  ? 'Referral'
+                  : isRedeemPage
+                    ? 'Redeem Code'
+                    : isLeaderboardPage
+                      ? 'Leaderboard'
+                      : isVipPage
+                        ? 'VIP'
+                        : isTicketsPage
+                          ? 'Support Tickets'
+                          : isCreateTicketPage
+                            ? 'Create Ticket'
+                            : ticketDetailId
+                              ? 'Ticket Details'
+                              : isApplyRolesPage
+                                ? 'Seller & Reseller'
+                                : 'Home'}
             </div>
           </div>
           <div className="account-topbar-right">
@@ -683,6 +731,16 @@ function AccountPage() {
               <RedeemCodePage onBalanceUpdated={() => void refreshSummary()} />
             ) : isLeaderboardPage ? (
               <LeaderboardPage />
+            ) : isVipPage ? (
+              <VipPage />
+            ) : isTicketsPage ? (
+              <MyTicketsPage />
+            ) : isCreateTicketPage ? (
+              <CreateTicketPage />
+            ) : ticketDetailId ? (
+              <TicketDetailsPage ticketId={ticketDetailId} />
+            ) : isApplyRolesPage ? (
+              <ApplyRolesPage />
             ) : (
               <HomeDashboard balanceUsd={balanceUsd} depositStats={depositStats} />
             )}
@@ -823,6 +881,11 @@ function ClerkProviderWithRoutes() {
             <Route path="/account/deposit" component={AccountRoute} />
             <Route path="/account/redeem" component={AccountRoute} />
             <Route path="/account/leaderboard" component={AccountRoute} />
+            <Route path="/account/vip" component={AccountRoute} />
+            <Route path="/account/tickets/create" component={AccountRoute} />
+            <Route path="/account/tickets/:id" component={AccountRoute} />
+            <Route path="/account/tickets" component={AccountRoute} />
+            <Route path="/account/apply-roles" component={AccountRoute} />
             <Route path="/account/referral" component={AccountRoute} />
             <Route path="/account" component={AccountRoute} />
             <Route path="/forgot-password" component={ForgotPasswordShell} />

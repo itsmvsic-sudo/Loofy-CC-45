@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '@clerk/react';
+import { Link } from 'wouter';
 import { Crown, RefreshCw, Trophy } from 'lucide-react';
 
 type LeaderboardTier = {
@@ -300,15 +301,14 @@ export function LeaderboardPage() {
           {data ? `${data.weekStart} → ${data.weekEnd} UTC` : 'Current UTC week'}
         </span>
         <div className="lb-toolbar-actions">
-          <button
-            type="button"
+          <Link
+            href="/account/vip"
             className="lb-toolbar-btn"
-            disabled
-            title="VIP hub is not available yet"
+            style={{ textDecoration: 'none' }}
             data-testid="button-vip-hub"
           >
             VIP hub
-          </button>
+          </Link>
           <button
             type="button"
             className="lb-toolbar-btn"

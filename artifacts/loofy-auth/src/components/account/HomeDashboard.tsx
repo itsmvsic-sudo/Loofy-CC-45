@@ -499,8 +499,8 @@ export function HomeDashboard({ balanceUsd, depositStats }: HomeDashboardProps) 
             <Plus size={14} aria-hidden="true" /> Deposit
           </Link>
           <button className="loofy-home-action" type="button" disabled title="Purchases are not available yet" data-testid="button-home-buy-cards"><CreditCard size={15} aria-hidden="true" /> Buy cards</button>
-          <button className="loofy-home-action" type="button" disabled title="VIP features are not available yet" data-testid="button-home-vip"><Crown size={15} aria-hidden="true" /> VIP</button>
-          <button className="loofy-home-action" type="button" disabled title="Support is not available yet" data-testid="button-home-support"><Headphones size={15} aria-hidden="true" /> Support</button>
+          <Link href="/account/vip" className="loofy-home-action" style={{ textDecoration: 'none', cursor: 'pointer', opacity: 1 }} data-testid="button-home-vip"><Crown size={15} aria-hidden="true" /> VIP</Link>
+          <Link href="/account/tickets" className="loofy-home-action" style={{ textDecoration: 'none', cursor: 'pointer', opacity: 1 }} data-testid="button-home-support"><Headphones size={15} aria-hidden="true" /> Support</Link>
         </div>
       </section>
 

@@ -109,7 +109,7 @@ function CoinBadge({ logoUrl, symbol }: { logoUrl?: string; symbol: string }) {
   );
 }
 
-export function DepositPage() {
+export function DepositPage({ onBalanceUpdated }: { onBalanceUpdated?: () => void }) {
   const { getToken } = useAuth();
   const [activeMethod, setActiveMethod] = useState<DepositMethod>('crypto');
 
@@ -265,11 +265,14 @@ export function DepositPage() {
       });
       if (!res.ok) return;
       const data = (await res.json()) as { deposit?: DepositInvoice };
-      if (data.deposit) setInvoice(data.deposit);
+      if (data.deposit) {
+        setInvoice(data.deposit);
+        onBalanceUpdated?.();
+      }
     } finally {
       setIsRefreshingStatus(false);
     }
-  }, [authHeaders]);
+  }, [authHeaders, onBalanceUpdated]);
 
   useEffect(() => {
     if (!invoice) return;
@@ -340,6 +343,7 @@ export function DepositPage() {
       }
       setLatestManualRequest(data.request);
       setManualRequests((prev) => [data.request!, ...prev]);
+      onBalanceUpdated?.();
     } catch {
       setManualError('Network error while creating deposit request.');
     } finally {
@@ -397,6 +401,7 @@ export function DepositPage() {
         return;
       }
       setInvoice(data.deposit);
+      onBalanceUpdated?.();
     } catch {
       setSubmitError('Network error while creating deposit invoice.');
     } finally {

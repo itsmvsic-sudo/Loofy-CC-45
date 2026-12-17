@@ -6,6 +6,7 @@ import {
   db,
   depositsTable,
   manualDepositRequestsTable,
+  redeemCodesTable,
   type Deposit,
   type ManualDepositRequest,
 } from "@workspace/db";
@@ -305,6 +306,84 @@ function serializeDeposit(row: Deposit) {
     updatedAt: row.updatedAt.toISOString(),
   };
 }
+
+router.get("/account/summary", async (req, res): Promise<void> => {
+  const { userId } = getAuth(req);
+  if (!userId) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+
+  try {
+    const now = new Date();
+    await db
+      .update(manualDepositRequestsTable)
+      .set({ status: "expired", updatedAt: now })
+      .where(
+        and(
+          eq(manualDepositRequestsTable.userId, userId),
+          eq(manualDepositRequestsTable.status, "pending"),
+          lt(manualDepositRequestsTable.expiresAt, now),
+        ),
+      );
+
+    const [cryptoRows, manualRows, redeemedRows] = await Promise.all([
+      db.select().from(depositsTable).where(eq(depositsTable.userId, userId)),
+      db.select().from(manualDepositRequestsTable).where(eq(manualDepositRequestsTable.userId, userId)),
+      db.select().from(redeemCodesTable).where(eq(redeemCodesTable.redeemedBy, userId)),
+    ]);
+
+    const paidAmounts: number[] = [];
+    let pendingCount = 0;
+    let pendingAmountUsd = 0;
+
+    for (const row of cryptoRows) {
+      const amt = Number(row.priceAmount);
+      if (row.status === "finished" || row.status === "confirmed") {
+        paidAmounts.push(amt);
+      } else if (["waiting", "confirming", "sending", "partially_paid"].includes(row.status)) {
+        pendingCount += 1;
+        pendingAmountUsd += amt;
+      }
+    }
+
+    for (const row of manualRows) {
+      const amt = Number(row.amountUsd);
+      if (row.status === "completed") {
+        paidAmounts.push(amt);
+      } else if (row.status === "pending") {
+        pendingCount += 1;
+        pendingAmountUsd += amt;
+      }
+    }
+
+    const paidAmountUsd = paidAmounts.reduce((sum, v) => sum + v, 0);
+    const redeemedAmountUsd = redeemedRows.reduce((sum, r) => sum + Number(r.amountUsd), 0);
+    const balanceUsd = Math.round((paidAmountUsd + redeemedAmountUsd) * 100) / 100;
+    const paidCount = paidAmounts.length;
+    const totalCount = cryptoRows.length + manualRows.length;
+    const averagePaidUsd = paidCount > 0 ? Math.round((paidAmountUsd / paidCount) * 100) / 100 : 0;
+    const largestPaidUsd = paidCount > 0 ? Math.max(...paidAmounts) : 0;
+
+    res.set("Cache-Control", "no-store, max-age=0");
+    res.json({
+      balanceUsd,
+      deposits: {
+        totalCount,
+        paidCount,
+        paidAmountUsd: Math.round(paidAmountUsd * 100) / 100,
+        pendingCount,
+        pendingAmountUsd: Math.round(pendingAmountUsd * 100) / 100,
+        averagePaidUsd,
+        largestPaidUsd: Math.round(largestPaidUsd * 100) / 100,
+      },
+      redeemedAmountUsd: Math.round(redeemedAmountUsd * 100) / 100,
+    });
+  } catch (err) {
+    req.log.error({ err }, "Failed to load account summary");
+    res.status(500).json({ error: "Failed to load account balance." });
+  }
+});
 
 router.get("/deposits/currencies", async (req, res): Promise<void> => {
   const apiKey = getApiKey();

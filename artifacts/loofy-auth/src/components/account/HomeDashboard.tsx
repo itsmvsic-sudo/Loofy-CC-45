@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'wouter';
 import {
   Activity,
   Bell,
@@ -8,46 +9,47 @@ import {
   Crown,
   Headphones,
   Package,
+  Plus,
   Wallet,
 } from 'lucide-react';
+
+export type DepositStats = {
+  totalCount: number;
+  paidCount: number;
+  paidAmountUsd: number;
+  pendingCount: number;
+  pendingAmountUsd: number;
+  averagePaidUsd: number;
+  largestPaidUsd: number;
+};
+
+type HomeDashboardProps = {
+  balanceUsd: number | null;
+  depositStats: DepositStats | null;
+};
 
 type DashboardTab = 'Overview' | 'Purchases' | 'Deposits';
 
 type Metric = {
   label: string;
   icon: typeof Package;
+  value?: string;
+  note?: string;
 };
 
 const tabs: DashboardTab[] = ['Overview', 'Purchases', 'Deposits'];
 
-const metricsByTab: Record<DashboardTab, Metric[]> = {
-  Overview: [
-    { label: 'Orders', icon: Package },
-    { label: 'Spent', icon: CircleDollarSign },
-    { label: 'Cards', icon: CreditCard },
-    { label: 'Deposits', icon: Wallet },
-  ],
-  Purchases: [
-    { label: 'Orders', icon: Package },
-    { label: 'Spent', icon: CircleDollarSign },
-    { label: 'Cards', icon: CreditCard },
-    { label: 'Refunded', icon: CircleDollarSign },
-  ],
-  Deposits: [
-    { label: 'Total', icon: Wallet },
-    { label: 'Paid', icon: CircleDollarSign },
-    { label: 'Pending', icon: Clock3 },
-    { label: 'Average', icon: Activity },
-  ],
-};
+function formatUsd(value: number): string {
+  return `$${value.toFixed(2)}`;
+}
 
-function MetricCard({ label, icon: Icon }: Metric) {
+function MetricCard({ label, icon: Icon, value, note }: Metric) {
   return (
     <article className="loofy-home-metric" data-testid={`metric-${label.toLowerCase()}`}>
       <div className="loofy-home-metric-copy">
         <p className="loofy-home-metric-label">{label}</p>
-        <p className="loofy-home-metric-value" aria-label={`${label}: unavailable`}>—</p>
-        <p className="loofy-home-metric-note">Data unavailable</p>
+        <p className="loofy-home-metric-value" aria-label={`${label}: ${value ?? 'unavailable'}`}>{value ?? '—'}</p>
+        <p className="loofy-home-metric-note">{note ?? 'Data unavailable'}</p>
       </div>
       <span className="loofy-home-metric-icon" aria-hidden="true"><Icon size={18} strokeWidth={1.8} /></span>
     </article>
@@ -83,8 +85,56 @@ function EmptyPanel({
   );
 }
 
-export function HomeDashboard() {
+export function HomeDashboard({ balanceUsd, depositStats }: HomeDashboardProps) {
   const [activeTab, setActiveTab] = useState<DashboardTab>('Overview');
+
+  const metricsByTab: Record<DashboardTab, Metric[]> = {
+    Overview: [
+      { label: 'Orders', icon: Package },
+      { label: 'Spent', icon: CircleDollarSign },
+      { label: 'Cards', icon: CreditCard },
+      {
+        label: 'Deposits',
+        icon: Wallet,
+        value: depositStats ? String(depositStats.totalCount) : '—',
+        note: depositStats
+          ? `${depositStats.paidCount} paid · ${depositStats.pendingCount} pending`
+          : 'Data unavailable',
+      },
+    ],
+    Purchases: [
+      { label: 'Orders', icon: Package },
+      { label: 'Spent', icon: CircleDollarSign },
+      { label: 'Cards', icon: CreditCard },
+      { label: 'Refunded', icon: CircleDollarSign },
+    ],
+    Deposits: [
+      {
+        label: 'Total',
+        icon: Wallet,
+        value: depositStats ? String(depositStats.totalCount) : '—',
+        note: depositStats ? `All time ${depositStats.totalCount}` : 'Data unavailable',
+      },
+      {
+        label: 'Paid',
+        icon: CircleDollarSign,
+        value: depositStats ? formatUsd(depositStats.paidAmountUsd) : '—',
+        note: depositStats ? `${depositStats.paidCount} deposits` : 'Data unavailable',
+      },
+      {
+        label: 'Pending',
+        icon: Clock3,
+        value: depositStats ? formatUsd(depositStats.pendingAmountUsd) : '—',
+        note: depositStats ? `${depositStats.pendingCount} pending` : 'Data unavailable',
+      },
+      {
+        label: 'Average',
+        icon: Activity,
+        value: depositStats ? formatUsd(depositStats.averagePaidUsd) : '—',
+        note: depositStats ? `Largest ${formatUsd(depositStats.largestPaidUsd)}` : 'Data unavailable',
+      },
+    ],
+  };
 
   return (
     <div className="loofy-home" data-testid="account-home-dashboard">
@@ -228,6 +278,47 @@ export function HomeDashboard() {
           font-weight: 650;
           cursor: not-allowed;
           opacity: .78;
+        }
+        .loofy-home-action-primary {
+          display: inline-flex;
+          min-height: 34px;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          border: 1px solid #e6e7e5;
+          border-radius: 6px;
+          background: #f0f1ef;
+          padding: 0 12px;
+          color: #161819;
+          font: inherit;
+          font-size: 11px;
+          font-weight: 700;
+          text-decoration: none;
+          cursor: pointer;
+          transition: background-color .15s ease;
+        }
+        .loofy-home-action-primary:hover { background: #ffffff; }
+        .account-light .loofy-home-action-primary {
+          border-color: #1f2522;
+          background: #1f2522;
+          color: #ffffff;
+        }
+        .account-light .loofy-home-action-primary:hover { background: #313935; }
+        .loofy-home-deposit-stat {
+          margin-top: 16px;
+        }
+        .loofy-home-deposit-amount {
+          margin: 0;
+          color: var(--lh-ink);
+          font-family: 'Manrope', sans-serif;
+          font-size: 26px;
+          font-weight: 750;
+          letter-spacing: -.04em;
+        }
+        .loofy-home-deposit-avg {
+          margin: 5px 0 0;
+          color: var(--lh-dim);
+          font-size: 11px;
         }
         .loofy-home-tabs {
           display: inline-flex;
@@ -398,11 +489,15 @@ export function HomeDashboard() {
       <section className="loofy-home-balance" aria-labelledby="loofy-balance-title" data-testid="panel-balance">
         <div>
           <h2 className="loofy-home-balance-title" id="loofy-balance-title"><CircleDollarSign size={16} aria-hidden="true" /> Available balance</h2>
-          <p className="loofy-home-balance-value" aria-label="Available balance unavailable">—</p>
+          <p className="loofy-home-balance-value" data-testid="text-home-balance">
+            {balanceUsd !== null ? formatUsd(balanceUsd) : '—'}
+          </p>
           <p className="loofy-home-balance-caption">Orders, deposits, and spend at a glance</p>
         </div>
-        <div className="loofy-home-actions" aria-label="Actions unavailable until account pages are available">
-          <button className="loofy-home-action" type="button" disabled title="Deposits are not available yet" data-testid="button-home-deposit"><Wallet size={15} aria-hidden="true" /> Deposit</button>
+        <div className="loofy-home-actions" aria-label="Account quick actions">
+          <Link href="/account/deposit" className="loofy-home-action-primary" data-testid="button-home-deposit">
+            <Plus size={14} aria-hidden="true" /> Deposit
+          </Link>
           <button className="loofy-home-action" type="button" disabled title="Purchases are not available yet" data-testid="button-home-buy-cards"><CreditCard size={15} aria-hidden="true" /> Buy cards</button>
           <button className="loofy-home-action" type="button" disabled title="VIP features are not available yet" data-testid="button-home-vip"><Crown size={15} aria-hidden="true" /> VIP</button>
           <button className="loofy-home-action" type="button" disabled title="Support is not available yet" data-testid="button-home-support"><Headphones size={15} aria-hidden="true" /> Support</button>
@@ -436,7 +531,21 @@ export function HomeDashboard() {
         {activeTab === 'Overview' && (
           <>
             <div className="loofy-home-panel-grid">
-              <EmptyPanel title="Deposit amount" detail="Deposit totals will appear when account data is available." icon={Wallet} />
+              {depositStats ? (
+                <section className="loofy-home-data-panel" data-testid="panel-deposit-amount">
+                  <header className="loofy-home-panel-header">
+                    <h2 className="loofy-home-panel-title"><Wallet size={18} aria-hidden="true" /> Deposit amount</h2>
+                  </header>
+                  <div className="loofy-home-deposit-stat">
+                    <p className="loofy-home-deposit-amount" data-testid="text-deposit-amount-total">
+                      {formatUsd(depositStats.paidAmountUsd)}
+                    </p>
+                    <p className="loofy-home-deposit-avg">Avg {formatUsd(depositStats.averagePaidUsd)}</p>
+                  </div>
+                </section>
+              ) : (
+                <EmptyPanel title="Deposit amount" detail="Deposit totals will appear when account data is available." icon={Wallet} />
+              )}
               <EmptyPanel title="Order status" detail="Order status information is not available." icon={Package} />
             </div>
             <div className="loofy-home-trend-stack">

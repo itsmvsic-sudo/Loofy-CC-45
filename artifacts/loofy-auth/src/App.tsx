@@ -1,10 +1,11 @@
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import {
   ClerkLoaded,
   ClerkLoading,
   ClerkProvider,
   Show,
   SignIn,
+  useAuth,
   useClerk,
   useUser,
 } from '@clerk/react';
@@ -51,10 +52,11 @@ import {
   CustomSignInPage,
   CustomSignUpPage,
 } from '@/components/auth/CustomAuthPages';
-import { HomeDashboard } from '@/components/account/HomeDashboard';
+import { HomeDashboard, type DepositStats } from '@/components/account/HomeDashboard';
 import { TelegramJoinPrompt } from '@/components/account/TelegramJoinPrompt';
 import { ReferralPage } from '@/components/account/ReferralPage';
 import { DepositPage } from '@/components/account/DepositPage';
+import { RedeemCodePage } from '@/components/account/RedeemCodePage';
 
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -222,12 +224,42 @@ function SignUpPage() {
 
 function AccountPage() {
   const { user, isLoaded } = useUser();
+  const { getToken } = useAuth();
   const { signOut } = useClerk();
   const [location] = useLocation();
   const accountPath = stripBase(location).replace(/\/$/, '') || '/';
   const isReferralPage = accountPath === '/account/referral';
   const isDepositPage = accountPath === '/account/deposit';
+  const isRedeemPage = accountPath === '/account/redeem';
+  const [balanceUsd, setBalanceUsd] = useState<number | null>(null);
+  const [depositStats, setDepositStats] = useState<DepositStats | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
+
+  const refreshSummary = useCallback(async () => {
+    try {
+      const token = await getToken();
+      const headers: Record<string, string> = {};
+      if (token) headers.Authorization = `Bearer ${token}`;
+      const res = await fetch(`${import.meta.env.BASE_URL}api/account/summary`, {
+        headers,
+        credentials: 'same-origin',
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as {
+        balanceUsd?: number;
+        deposits?: DepositStats;
+      };
+      if (typeof data.balanceUsd === 'number') setBalanceUsd(data.balanceUsd);
+      if (data.deposits) setDepositStats(data.deposits);
+    } catch {
+      // Keep previous balance state on transient network errors.
+    }
+  }, [getToken]);
+
+  useEffect(() => {
+    if (!isLoaded || !user?.id) return;
+    void refreshSummary();
+  }, [isLoaded, user?.id, accountPath, refreshSummary]);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const [isLightMode, setIsLightMode] = useState(() => {
@@ -397,12 +429,16 @@ function AccountPage() {
                     ? '/account/referral'
                     : label === 'Deposit'
                       ? '/account/deposit'
-                    : null;
+                      : label === 'Redeem Code'
+                        ? '/account/redeem'
+                        : null;
                 const active = isReferralPage
                   ? label === 'Referral'
                   : isDepositPage
                     ? label === 'Deposit'
-                    : label === 'Home' && accountPath === '/account';
+                    : isRedeemPage
+                      ? label === 'Redeem Code'
+                      : label === 'Home' && accountPath === '/account';
                 const testId = `nav-item-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 
                 if (href) {
@@ -520,12 +556,20 @@ function AccountPage() {
             >
               {isSidebarCollapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
             </button>
-            <div className="account-crumb" data-testid="text-current-section">Dashboard <span>/</span> {isDepositPage ? 'Deposit' : isReferralPage ? 'Referral' : 'Home'}</div>
+            <div className="account-crumb" data-testid="text-current-section">
+              Dashboard <span>/</span> {isDepositPage ? 'Deposit' : isReferralPage ? 'Referral' : isRedeemPage ? 'Redeem Code' : 'Home'}
+            </div>
           </div>
           <div className="account-topbar-right">
-            <div className="account-balance-pill" aria-label="Wallet balance unavailable because wallet data is not connected" data-testid="account-balance">
-              <span>Balance</span><strong aria-hidden="true">—</strong>
-            </div>
+            <Link
+              href="/account/deposit"
+              className="account-balance-pill"
+              aria-label={balanceUsd !== null ? `Account balance $${balanceUsd.toFixed(2)}, click to deposit` : 'Account balance loading'}
+              data-testid="account-balance"
+            >
+              <strong>{balanceUsd !== null ? `$${balanceUsd.toFixed(2)}` : '—'}</strong>
+              <span aria-hidden="true">+</span>
+            </Link>
             <button
               type="button"
               className="account-theme-toggle"
@@ -590,8 +634,14 @@ function AccountPage() {
                 <div className="account-loading-line" style={{ width: 280, height: 36, marginTop: 19 }} />
                 <div className="account-loading-line" style={{ width: 220, marginTop: 13 }} />
               </div>
+            ) : isDepositPage ? (
+              <DepositPage onBalanceUpdated={() => void refreshSummary()} />
+            ) : isReferralPage ? (
+              <ReferralPage />
+            ) : isRedeemPage ? (
+              <RedeemCodePage onBalanceUpdated={() => void refreshSummary()} />
             ) : (
-              isDepositPage ? <DepositPage /> : isReferralPage ? <ReferralPage /> : <HomeDashboard />
+              <HomeDashboard balanceUsd={balanceUsd} depositStats={depositStats} />
             )}
           </div>
         </section>
@@ -728,6 +778,7 @@ function ClerkProviderWithRoutes() {
           <Switch>
             <Route path="/" component={HomeRedirect} />
             <Route path="/account/deposit" component={AccountRoute} />
+            <Route path="/account/redeem" component={AccountRoute} />
             <Route path="/account/referral" component={AccountRoute} />
             <Route path="/account" component={AccountRoute} />
             <Route path="/forgot-password" component={ForgotPasswordShell} />

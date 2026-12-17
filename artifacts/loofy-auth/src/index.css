@@ -872,6 +872,9 @@ a { color: inherit; }
 }
 .account-balance-pill span { font-weight: 650; }
 .account-balance-pill strong { color: #f2f3ef; font-family: 'Manrope', sans-serif; font-size: 13px; font-weight: 800; }
+a.account-balance-pill { text-decoration: none; cursor: pointer; transition: border-color .15s ease, background-color .15s ease; }
+a.account-balance-pill:hover { border-color: #464d50; background: #212527; }
+.account-light a.account-balance-pill:hover { border-color: #b9b9b2; background: #e9e8e2; }
 .account-menu-wrap { position: relative; }
 .account-avatar-trigger {
   display: flex;

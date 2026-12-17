@@ -8,6 +8,7 @@ import leaderboardRouter from "./leaderboard";
 import vipRouter from "./vip";
 import ticketsRouter from "./tickets";
 import roleApplicationsRouter from "./roleApplications";
+import accountSettingsRouter from "./accountSettings";
 
 const router: IRouter = Router();
 
@@ -20,5 +21,6 @@ router.use(leaderboardRouter);
 router.use(vipRouter);
 router.use(ticketsRouter);
 router.use(roleApplicationsRouter);
+router.use(accountSettingsRouter);
 
 export default router;

@@ -568,9 +568,9 @@ export function HomeDashboard({ balanceUsd, depositStats }: HomeDashboardProps) 
 
         {activeTab === 'Deposits' && (
           <>
-            <button className="loofy-home-view-action" type="button" disabled title="Deposit history is not available yet" data-testid="button-view-deposits">
+            <Link href="/account/my-deposits" className="loofy-home-view-action" style={{ textDecoration: 'none', cursor: 'pointer', opacity: 1 }} data-testid="button-view-deposits">
               <Wallet size={15} aria-hidden="true" /> View my deposits
-            </button>
+            </Link>
             <div className="loofy-home-trend-stack">
               <EmptyPanel title="Monthly deposits" detail="Deposit activity over time" icon={Activity} chart />
               <EmptyPanel title="Weekly deposits" detail="Deposits over time" icon={Wallet} chart />

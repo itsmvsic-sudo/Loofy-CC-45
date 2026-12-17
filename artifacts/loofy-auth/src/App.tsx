@@ -65,6 +65,8 @@ import {
   TicketDetailsPage,
 } from '@/components/account/TicketsPages';
 import { ApplyRolesPage } from '@/components/account/ApplyRolesPage';
+import { AccountSettingsPage } from '@/components/account/AccountSettingsPage';
+import { MyDepositsPage } from '@/components/account/MyDepositsPage';
 
 const clerkPubKey = publishableKeyFromHost(
   window.location.hostname,
@@ -246,6 +248,8 @@ function AccountPage() {
   const ticketDetailMatch = accountPath.match(/^\/account\/tickets\/(\d+)$/);
   const ticketDetailId = ticketDetailMatch?.[1] ?? null;
   const isApplyRolesPage = accountPath === '/account/apply-roles';
+  const isSettingsPage = accountPath === '/account/settings';
+  const isMyDepositsPage = accountPath === '/account/my-deposits';
   const [balanceUsd, setBalanceUsd] = useState<number | null>(null);
   const [depositStats, setDepositStats] = useState<DepositStats | null>(null);
   const [isSigningOut, setIsSigningOut] = useState(false);
@@ -374,8 +378,7 @@ function AccountPage() {
       items: [
         { label: 'Home', icon: House },
         { label: 'Buy Cards', icon: CreditCard },
-        { label: 'Bulk Cards', icon: Package },
-        { label: 'Buy Logs', icon: FileText },
+        { label: 'Card Orders', icon: CreditCard },
       ],
     },
     {
@@ -387,32 +390,6 @@ function AccountPage() {
         { label: 'Redeem Code', icon: Ticket },
         { label: 'VIP & Free CC', icon: Crown },
         { label: 'Leaderboard', icon: Trophy },
-      ],
-    },
-    {
-      title: 'Orders',
-      items: [
-        { label: 'Card Orders', icon: CreditCard },
-        { label: 'Log Orders', icon: FileText },
-        { label: 'Bulk Purchases', icon: Package },
-      ],
-    },
-    {
-      title: 'Gambling',
-      items: [
-        { label: 'Casino', icon: Dices },
-        { label: 'Blackjack', icon: Spade },
-        { label: 'Plinko', icon: CircleDot },
-        { label: 'Dice', icon: Dice5 },
-        { label: 'Coin Flip', icon: Coins },
-        { label: 'Mines', icon: Grid2X2 },
-      ],
-    },
-    {
-      title: 'Tools',
-      items: [
-        { label: 'BIN Checker', icon: Search },
-        { label: 'Card Checker', icon: CreditCard },
       ],
     },
     {
@@ -479,7 +456,9 @@ function AccountPage() {
                     ? '/account/referral'
                     : label === 'Deposit'
                       ? '/account/deposit'
-                      : label === 'Redeem Code'
+                      : label === 'My Deposits'
+                        ? '/account/my-deposits'
+                        : label === 'Redeem Code'
                         ? '/account/redeem'
                         : label === 'Leaderboard'
                           ? '/account/leaderboard'
@@ -491,12 +470,16 @@ function AccountPage() {
                                 ? '/account/tickets/create'
                                 : label === 'Apply Seller / Reseller'
                                   ? '/account/apply-roles'
-                                  : null;
+                                  : label === 'Account Settings'
+                                    ? '/account/settings'
+                                    : null;
                 const active = isReferralPage
                   ? label === 'Referral'
                   : isDepositPage
                     ? label === 'Deposit'
-                    : isRedeemPage
+                    : isMyDepositsPage
+                      ? label === 'My Deposits'
+                      : isRedeemPage
                       ? label === 'Redeem Code'
                       : isLeaderboardPage
                         ? label === 'Leaderboard'
@@ -508,7 +491,9 @@ function AccountPage() {
                               ? label === 'Create Ticket'
                               : isApplyRolesPage
                                 ? label === 'Apply Seller / Reseller'
-                                : label === 'Home' && accountPath === '/account';
+                                : isSettingsPage
+                                  ? label === 'Account Settings'
+                                  : label === 'Home' && accountPath === '/account';
                 const testId = `nav-item-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 
                 if (href) {
@@ -630,7 +615,9 @@ function AccountPage() {
               Dashboard <span>/</span>{' '}
               {isDepositPage
                 ? 'Deposit'
-                : isReferralPage
+                : isMyDepositsPage
+                  ? 'My Deposits'
+                  : isReferralPage
                   ? 'Referral'
                   : isRedeemPage
                     ? 'Redeem Code'
@@ -646,7 +633,9 @@ function AccountPage() {
                               ? 'Ticket Details'
                               : isApplyRolesPage
                                 ? 'Seller & Reseller'
-                                : 'Home'}
+                                : isSettingsPage
+                                  ? 'Account Management'
+                                  : 'Home'}
             </div>
           </div>
           <div className="account-topbar-right">
@@ -741,6 +730,10 @@ function AccountPage() {
               <TicketDetailsPage ticketId={ticketDetailId} />
             ) : isApplyRolesPage ? (
               <ApplyRolesPage />
+            ) : isSettingsPage ? (
+              <AccountSettingsPage />
+            ) : isMyDepositsPage ? (
+              <MyDepositsPage />
             ) : (
               <HomeDashboard balanceUsd={balanceUsd} depositStats={depositStats} />
             )}
@@ -879,6 +872,7 @@ function ClerkProviderWithRoutes() {
           <Switch>
             <Route path="/" component={HomeRedirect} />
             <Route path="/account/deposit" component={AccountRoute} />
+            <Route path="/account/my-deposits" component={AccountRoute} />
             <Route path="/account/redeem" component={AccountRoute} />
             <Route path="/account/leaderboard" component={AccountRoute} />
             <Route path="/account/vip" component={AccountRoute} />
@@ -886,6 +880,7 @@ function ClerkProviderWithRoutes() {
             <Route path="/account/tickets/:id" component={AccountRoute} />
             <Route path="/account/tickets" component={AccountRoute} />
             <Route path="/account/apply-roles" component={AccountRoute} />
+            <Route path="/account/settings" component={AccountRoute} />
             <Route path="/account/referral" component={AccountRoute} />
             <Route path="/account" component={AccountRoute} />
             <Route path="/forgot-password" component={ForgotPasswordShell} />

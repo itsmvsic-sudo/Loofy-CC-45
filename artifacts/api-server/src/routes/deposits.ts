@@ -576,6 +576,91 @@ router.post("/deposits", async (req, res): Promise<void> => {
   }
 });
 
+router.get("/deposits/history", async (req, res): Promise<void> => {
+  const { userId } = getAuth(req);
+  if (!userId) {
+    res.status(401).json({ error: "Authentication required." });
+    return;
+  }
+
+  try {
+    const now = new Date();
+    await db
+      .update(manualDepositRequestsTable)
+      .set({ status: "expired", updatedAt: now })
+      .where(
+        and(
+          eq(manualDepositRequestsTable.userId, userId),
+          eq(manualDepositRequestsTable.status, "pending"),
+          lt(manualDepositRequestsTable.expiresAt, now),
+        ),
+      );
+
+    const [cryptoRows, manualRows] = await Promise.all([
+      db
+        .select()
+        .from(depositsTable)
+        .where(eq(depositsTable.userId, userId))
+        .orderBy(desc(depositsTable.createdAt))
+        .limit(200),
+      db
+        .select()
+        .from(manualDepositRequestsTable)
+        .where(eq(manualDepositRequestsTable.userId, userId))
+        .orderBy(desc(manualDepositRequestsTable.createdAt))
+        .limit(200),
+    ]);
+
+    const normalizeCryptoStatus = (s: string): "paid" | "pending" | "expired" | "failed" => {
+      if (s === "finished" || s === "confirmed") return "paid";
+      if (s === "expired") return "expired";
+      if (s === "failed" || s === "refunded") return "failed";
+      return "pending";
+    };
+
+    const normalizeManualStatus = (s: string): "paid" | "pending" | "expired" => {
+      if (s === "completed") return "paid";
+      if (s === "expired") return "expired";
+      return "pending";
+    };
+
+    const combined = [
+      ...cryptoRows.map((row) => ({
+        id: `crypto-${row.id}`,
+        orderId: row.orderId,
+        depositId: row.paymentId,
+        method: `${row.coinSymbol} (${row.networkName})`,
+        amountUsd: Number(row.priceAmount),
+        status: normalizeCryptoStatus(row.status),
+        rawStatus: row.status,
+        transactionId: row.paymentId,
+        createdAt: row.createdAt.toISOString(),
+      })),
+      ...manualRows.map((row) => {
+        const effStatus =
+          row.status === "pending" && row.expiresAt.getTime() <= Date.now() ? "expired" : row.status;
+        return {
+          id: `manual-${row.id}`,
+          orderId: `manual-${row.method}-${row.note}`,
+          depositId: row.note,
+          method: row.method === "cashapp" ? "Cash App" : "Chime",
+          amountUsd: Number(row.amountUsd),
+          status: normalizeManualStatus(effStatus),
+          rawStatus: effStatus,
+          transactionId: row.note,
+          createdAt: row.createdAt.toISOString(),
+        };
+      }),
+    ].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+
+    res.set("Cache-Control", "no-store, max-age=0");
+    res.json({ deposits: combined });
+  } catch (err) {
+    req.log.error({ err }, "Failed to load deposit history");
+    res.status(500).json({ error: "Failed to load deposit history." });
+  }
+});
+
 router.get("/deposits/manual", async (req, res): Promise<void> => {
   const { userId } = getAuth(req);
   if (!userId) {
